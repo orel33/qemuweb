@@ -70,7 +70,7 @@ test('config keys: unsuffixed (both engines), :qemu and :vbox are validated agai
   await assert.rejects(check({'serialPorts:vbox': ['ttyS0', 'ttyS1']}), /serialPorts:vbox: This system exposes only ttyS0/);
   await assert.rejects(check({serialPorts: ['ttyS0', 'ttyS1']}), /serialPorts: This system exposes only ttyS0/);
   await assert.rejects(check({'memory:vbox': 8}), /memory:vbox: Memory must be between 64 and 32768 MB/);
-  await assert.rejects(check({'memory:xen': 512}), /may only override memory, cpus, clock, startupDiskEnabled and serialPorts, optionally suffixed/);
+  await assert.rejects(check({'memory:xen': 512}), /may only override memory, cpus, clock, startupDiskEnabled, serialPorts and containerImage, optionally suffixed/);
   await assert.rejects(check({'hostname': 'x'}), /Invalid configuration of h1/);
   await assert.rejects(check({'memory:qemu:vbox': 512}), /Invalid configuration of h1/);
 });

@@ -88,7 +88,11 @@ function createLaunchPreview(ctx) {
           {label: 'Working disk (VDI differential)', path: path.relative(ctx.root, node.runDisk || tempFile(node, 'disk.vdi'))}
         ];
     storage.push({label: 'Startup disk (cd-rom)', path: attachGuestCdrom ? socketLabel(nextGuestIso) : node.guestIso ? socketLabel(node.guestIso) : 'Not created'});
-    return ({launched, engine, settings: userSettings, fields: launchSettingFields, fixed, storage, interfaces: previewInterfaces.map((nic, index) => ({index: index + 1, switch: nic.switchId === null ? 'Disconnected' : `${ctx.session.nodes.get(nic.switchId)?.hostname || nic.switchId} · port ${nic.port}`, port: nic.port, mac: nic.mac})), console: {guest: 'ttyS0 · 115200 baud', socket: socketLabel(node.socketPath)}, console2: isQemu && userSettings.serialPorts.length >= 2 ? {guest: 'ttyS1 · 115200 baud', socket: socketLabel(node.socketPath1)} : null, monitor: isQemu ? socketLabel(node.monitorPath) : null, commands: [...isoCommands, ...launchCommands].map(args => args.map(shellQuote).join(' '))});
+    const fields = {...launchSettingFields};
+    if (profile.boot === 'kernel' || profile.containerImage) {
+      fields.containerImage = {label: 'Container image', type: 'text'};
+    }
+    return ({launched, engine, settings: userSettings, fields, fixed, storage, interfaces: previewInterfaces.map((nic, index) => ({index: index + 1, switch: nic.switchId === null ? 'Disconnected' : nic.switchId === 'nat' ? 'Internet (NAT)' : `${ctx.session.nodes.get(nic.switchId)?.hostname || nic.switchId} · port ${nic.port}`, port: nic.port, mac: nic.mac})), console: {guest: 'ttyS0 · 115200 baud', socket: socketLabel(node.socketPath)}, console2: isQemu && userSettings.serialPorts.length >= 2 ? {guest: 'ttyS1 · 115200 baud', socket: socketLabel(node.socketPath1)} : null, monitor: isQemu ? socketLabel(node.monitorPath) : null, commands: [...isoCommands, ...launchCommands].map(args => args.map(shellQuote).join(' '))});
   }
 
   return {previewLaunch};

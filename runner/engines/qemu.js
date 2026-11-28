@@ -2,6 +2,7 @@
 
 // QEMU engine: multi-arch binary selection, dynamic acceleration (KVM/HVF/TCG), command line, launch.
 const fs = require('fs');
+const path = require('path');
 const {spawn, execFileSync} = require('child_process');
 const {shellQuote} = require('../../common/shell-quote');
 
@@ -84,7 +85,7 @@ function createQemu(ctx) {
       }
     }
     const isAarch64 = image?.arch === 'aarch64' || image?.arch === 'arm64';
-    const biosArg = isAarch64 ? (() => {
+    const biosArg = (isAarch64 && settings.boot !== 'kernel') ? (() => {
       const bios = qemuEfiFirmware();
       return bios ? ['-bios', bios] : [];
     })() : [];
@@ -103,8 +104,24 @@ function createQemu(ctx) {
       common.push('-chardev', `socket,id=qga,path=${node.guestAgentPath},server=on,wait=off`,
         '-device', 'virtio-serial-pci', '-device', 'virtserialport,chardev=qga,name=org.qemu.guest_agent.0');
     }
-    // QEMU PC boot notation: c = first hard disk.
-    const args = [...common, '-drive', `file=${overlay},if=${settings.diskInterface},format=qcow2,media=disk`, '-boot', `order=${settings.bootDisk}`];
+    let args;
+    if (settings.boot === 'kernel' && settings.kernel) {
+      const kernelPath = path.resolve(ctx.root, settings.kernel);
+      const initrdPath = settings.initrd ? path.resolve(ctx.root, settings.initrd) : null;
+      const containerImg = node.launchSettings?.containerImage || settings.containerImage || 'docker.io/library/alpine:3.20';
+      const serialConsole = isAarch64 ? 'console=ttyAMA0 console=ttyS0' : 'console=ttyS0';
+      const appendCmd = `${serialConsole} b2c.cache_device=/dev/vda,use=existing|free-space b2c.run="-it ${containerImg}"`;
+      args = [
+        ...common,
+        '-kernel', kernelPath,
+        ...(initrdPath ? ['-initrd', initrdPath] : []),
+        '-append', appendCmd,
+        '-drive', `file=${overlay},if=${settings.diskInterface},format=qcow2,media=disk`
+      ];
+    } else {
+      // QEMU PC boot notation: c = first hard disk.
+      args = [...common, '-drive', `file=${overlay},if=${settings.diskInterface},format=qcow2,media=disk`, '-boot', `order=${settings.bootDisk}`];
+    }
     if (node.guestIsoAttached && node.guestIso) {
       if (isAarch64) args.push('-cdrom', node.guestIso);
       else args.push('-drive', `file=${node.guestIso},if=ide,index=2,media=cdrom,readonly=on,format=raw`);
@@ -113,6 +130,11 @@ function createQemu(ctx) {
     for (const [index, nic] of node.networkInterfaces.entries()) {
       if (nic.switchId === null) {
         args.push('-device', `${settings.networkModel},mac=${nic.mac}`);
+        continue;
+      }
+      if (nic.switchId === 'nat') {
+        const id = `nat${index}`;
+        args.push('-netdev', `user,id=${id}`, '-device', `${settings.networkModel},netdev=${id},mac=${nic.mac}`);
         continue;
       }
       const sw = ctx.session.nodes.get(nic.switchId);

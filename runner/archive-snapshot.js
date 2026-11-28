@@ -103,7 +103,9 @@ function createSessionSnapshot({session, runner, commands, emit}) {
       catch (error) { throw new Error(`Invalid configuration of ${host.name}: ${error.message}`, {cause: error}); }
       // What the host would use on the session engine of the archive.
       const values = resolveHostConfig(host.config, profiles[snapshot.engine], snapshot.engine);
-      validateLaunchSettings({memory: values.memory, cpus: values.cpus, clock: values.clock, serialPorts: values.serialPorts});
+      const launchCheck = {memory: values.memory, cpus: values.cpus, clock: values.clock, serialPorts: values.serialPorts};
+      if (values.containerImage !== undefined) launchCheck.containerImage = values.containerImage;
+      validateLaunchSettings(launchCheck);
       if (typeof values.startupDiskEnabled !== 'boolean' || !Array.isArray(host.disks) ||
           !host.network || !Array.isArray(host.network.interfaces) || host.network.interfaces.length > 4) throw new Error(`Invalid host configuration: ${host.name}.`);
       for (const nic of host.network.interfaces) {
@@ -112,6 +114,7 @@ function createSessionSnapshot({session, runner, commands, emit}) {
             !/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(nic.mac) || macs.has(nic.mac)) throw new Error('Invalid or duplicate MAC address.');
         macs.add(nic.mac);
         if (nic.switchId === null) { if (nic.port !== null) throw new Error('Disconnected Ethernet must have no port.'); }
+        else if (nic.switchId === 'nat') { if (nic.port !== null) throw new Error('Internet (NAT) Ethernet must have no port.'); }
         else {
           if (!switches.has(nic.switchId) || !Number.isInteger(nic.port) || nic.port < 1 || nic.port > 32) throw new Error('Invalid Ethernet switch or port.');
           const key = `${nic.switchId}:${nic.port}`;

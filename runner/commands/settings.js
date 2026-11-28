@@ -31,6 +31,7 @@ const commands = {
       const arch = p.arch || 'x86_64';
       return {id, label: p.label, arch,
         qemuAcceleration: runner.detectQemuAcceleration ? runner.detectQemuAcceleration(arch) : 'kvm',
+        boot: p.boot || 'disk', containerImage: p.containerImage || null,
         images: {raw: config.systems[id].qemu.image, vdi: config.systems[id].vbox.image},
         memory: p.memory, cpus: p.cpus, clock: p.clock,
         startupDiskEnabled: p.startupDiskEnabled, serialPorts: profileSerialPorts(p), guestAgent: p.guestAgent,

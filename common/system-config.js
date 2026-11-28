@@ -6,8 +6,14 @@ const {CONFIG_SCHEMA_VERSION} = require('./schema-versions');
 
 const engines = ['qemu', 'vbox'];
 const editableKeys = ['memory', 'cpus', 'clock', 'startupDiskEnabled', 'serialPorts'];
-const keywords = new Set(['type', 'arch', 'mode', 'label', ...editableKeys, 'firmware',
-  'acceleration', 'boot', 'extraOptions', 'cdromInterface', 'diskInterface', 'networkModel', 'image', 'guestAgent']);
+const optionalEditableKeys = ['containerImage'];
+const allEditableKeys = [...editableKeys, ...optionalEditableKeys];
+const keywords = new Set(['type', 'arch', 'mode', 'label', ...allEditableKeys, 'firmware',
+  'acceleration', 'boot', 'kernel', 'initrd', 'extraOptions', 'cdromInterface', 'diskInterface', 'networkModel', 'image', 'guestAgent']);
+
+function hostArchitecture() {
+  return (process.arch === 'arm64' || process.arch === 'aarch64') ? 'aarch64' : 'x86_64';
+}
 
 function isObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 
@@ -16,22 +22,25 @@ function profileSerialPorts(profile) { return profile.serialPorts; }
 
 // Checks an override set; with a profile, serialPorts must be a prefix of what the system exposes.
 function validateOverrides(overrides, profile = null) {
-  if (!isObject(overrides) || Object.keys(overrides).some(key => !editableKeys.includes(key))) {
-    throw new Error('Host config may only override memory, cpus, clock, startupDiskEnabled and serialPorts.');
+  if (!isObject(overrides) || Object.keys(overrides).some(key => !allEditableKeys.includes(key))) {
+    throw new Error('Host config may only override memory, cpus, clock, startupDiskEnabled, serialPorts and containerImage.');
   }
   if (overrides.memory !== undefined && (!Number.isInteger(overrides.memory) || overrides.memory < 64 || overrides.memory > 32768)) throw new Error('Memory must be between 64 and 32768 MB.');
   if (overrides.cpus !== undefined && (!Number.isInteger(overrides.cpus) || overrides.cpus < 1 || overrides.cpus > 64)) throw new Error('Processors must be between 1 and 64.');
   if (overrides.clock !== undefined && !['utc', 'localtime'].includes(overrides.clock)) throw new Error('Clock must be utc or localtime.');
   if (overrides.startupDiskEnabled !== undefined && typeof overrides.startupDiskEnabled !== 'boolean') throw new Error('startupDiskEnabled must be boolean.');
   if (overrides.serialPorts !== undefined) validatePorts(overrides.serialPorts, profile && profileSerialPorts(profile));
+  if (overrides.containerImage !== undefined && (typeof overrides.containerImage !== 'string' || !overrides.containerImage.trim() || overrides.containerImage.length > 256 || /[\s"']/.test(overrides.containerImage))) {
+    throw new Error('Container image must be a valid image reference without spaces or quotes.');
+  }
   return overrides;
 }
 
 // Host config keys: `keyword` (both engines), `keyword:qemu` or `keyword:vbox` (that engine only).
 function parseConfigKey(key) {
   const match = /^([^:]+)(?::([^:]+))?$/.exec(key);
-  if (!match || !editableKeys.includes(match[1]) || (match[2] && !engines.includes(match[2]))) {
-    throw new Error('Host config may only override memory, cpus, clock, startupDiskEnabled and serialPorts, optionally suffixed with :qemu or :vbox.');
+  if (!match || !allEditableKeys.includes(match[1]) || (match[2] && !engines.includes(match[2]))) {
+    throw new Error('Host config may only override memory, cpus, clock, startupDiskEnabled, serialPorts and containerImage, optionally suffixed with :qemu or :vbox.');
   }
   return {keyword: match[1], engine: match[2] || null};
 }
@@ -53,10 +62,15 @@ function validateHostConfig(config, profiles) {
 // The values a host uses on an engine: `keyword:<engine>`, else `keyword`, else the profile's.
 function resolveHostConfig(config, profile, engine) {
   const defaults = {...profile, serialPorts: profileSerialPorts(profile)};
-  return Object.fromEntries(editableKeys.map(key => {
+  const resolved = Object.fromEntries(editableKeys.map(key => {
     const value = config[`${key}:${engine}`] ?? config[key] ?? defaults[key];
     return [key, structuredClone(value)];
   }));
+  for (const key of optionalEditableKeys) {
+    const value = config[`${key}:${engine}`] ?? config[key] ?? defaults[key];
+    if (value !== undefined) resolved[key] = structuredClone(value);
+  }
+  return resolved;
 }
 
 // The config after the user set `values` on an engine: only that engine's keys change. A value is
@@ -65,7 +79,7 @@ function applyHostValues(config, values, profile, engine) {
   validateOverrides(values, profile);
   const defaults = {...profile, serialPorts: profileSerialPorts(profile)};
   const result = {...config};
-  for (const key of editableKeys) {
+  for (const key of allEditableKeys) {
     if (values[key] === undefined) continue;
     const own = `${key}:${engine}`;
     const inherited = config[key] ?? defaults[key];
@@ -76,11 +90,15 @@ function applyHostValues(config, values, profile, engine) {
 }
 
 function validateProfile(profile, id, engine) {
+  if (profile.arch === 'auto') {
+    profile.arch = engine === 'qemu' ? hostArchitecture() : 'x86_64';
+  }
   if (profile.type !== 'linux' || !['x86_64', 'aarch64'].includes(profile.arch) || profile.mode !== 'text' ||
       typeof profile.label !== 'string' || !profile.label.trim()) throw new Error(`Invalid Linux/${profile.arch}/text profile: ${id}/${engine}.`);
   validateOverrides(Object.fromEntries(editableKeys.map(key => [key, profile[key]])));
+  if (profile.containerImage !== undefined) validateOverrides({containerImage: profile.containerImage});
   validatePorts(profile.serialPorts);
-  if (!['bios', 'efi'].includes(profile.firmware) || profile.boot !== 'disk' || profile.cdromInterface !== 'ide' ||
+  if (!['bios', 'efi'].includes(profile.firmware) || !['disk', 'kernel'].includes(profile.boot) || profile.cdromInterface !== 'ide' ||
       !['virtio', 'e1000'].includes(profile.networkModel) ||
       (engine === 'qemu' && (!['kvm', 'hvf', 'tcg', 'auto'].includes(profile.acceleration) || !['ide', 'virtio'].includes(profile.diskInterface))) ||
       (engine === 'vbox' && (profile.acceleration !== 'default' || profile.diskInterface !== 'sata'))) {
@@ -88,6 +106,19 @@ function validateProfile(profile, id, engine) {
   }
   if (engine === 'vbox' && profile.arch !== 'x86_64') {
     throw new Error(`VirtualBox engine only supports x86_64 architecture: ${id}/vbox.`);
+  }
+  if (engine === 'vbox' && profile.boot === 'kernel') {
+    throw new Error(`Direct kernel boot is only supported with QEMU: ${id}/vbox.`);
+  }
+  if (engine === 'qemu' && profile.arch === 'aarch64') {
+    if (Array.isArray(profile.extraOptions) && profile.extraOptions[1] === 'q35') {
+      profile.extraOptions = [...profile.extraOptions];
+      profile.extraOptions[1] = 'virt';
+    }
+    if (profile.boot === 'kernel') {
+      if (profile.kernel === 'images/b2c/linux-x86_64-qemu') profile.kernel = 'images/b2c/linux-arm64-qemu';
+      if (profile.initrd === 'images/b2c/initramfs.linux_amd64.cpio.xz') profile.initrd = 'images/b2c/initramfs.linux_arm64.cpio.xz';
+    }
   }
   if (engine === 'qemu') {
     const args = profile.extraOptions;
