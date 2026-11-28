@@ -293,6 +293,7 @@ export async function followEngineChange(engine = generalSettings.engine) {
     requestJson('/api/nodes', {cache: 'no-store'}, 'Cannot read the hosts')
   ]);
   store.availableEngines = settings.availableEngines || [];
+  if (settings.qemuAcceleration) store.qemuAcceleration = settings.qemuAcceleration;
   for (const session of existing) mergeSession(session);
   renderTabs();
   updateControls();
@@ -319,6 +320,7 @@ export function initNodes() {
   ]).then(([items, sessionSettings, existing, schemes]) => {
     generalSettings.engine = sessionSettings.engine;
     store.availableEngines = sessionSettings.availableEngines || [];
+    if (sessionSettings.qemuAcceleration) store.qemuAcceleration = sessionSettings.qemuAcceleration;
     store.images = items;
     store.namingSchemes = schemes?.classic?.prefixes ? schemes : {classic: {label: 'Classic (h1, s1, ...)', prefixes: {host: 'h', switch: 's'}}};
     if (schemes?.error || !schemes?.classic?.prefixes) {

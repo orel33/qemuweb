@@ -17,13 +17,17 @@ const {listenLine, listenWarning} = require('./listen');
 
 const octal = mode => (mode & 0o777).toString(8).padStart(4, '0');
 
-// Whether `version` ("v24.1.0") satisfies a caret range of package.json ("^24.0.0").
+// Whether `version` ("v24.1.0") satisfies a caret ("^24.0.0") or minimum (">=24.0.0") range of package.json.
 function satisfiesCaret(version, range) {
-  const wanted = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range);
+  const wanted = /^(\^|>=)(\d+)\.(\d+)\.(\d+)$/.exec(range);
   const actual = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version);
   if (!wanted || !actual) throw new Error(`unsupported Node.js version range ${range}`);
-  const [wMajor, wMinor, wPatch] = wanted.slice(1).map(Number);
+  const op = wanted[1];
+  const [wMajor, wMinor, wPatch] = wanted.slice(2).map(Number);
   const [aMajor, aMinor, aPatch] = actual.slice(1).map(Number);
+  if (op === '>=') {
+    return aMajor > wMajor || (aMajor === wMajor && (aMinor > wMinor || (aMinor === wMinor && aPatch >= wPatch)));
+  }
   return aMajor === wMajor && (aMinor > wMinor || (aMinor === wMinor && aPatch >= wPatch));
 }
 

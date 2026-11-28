@@ -76,24 +76,28 @@ function applyHostValues(config, values, profile, engine) {
 }
 
 function validateProfile(profile, id, engine) {
-  if (profile.type !== 'linux' || profile.arch !== 'x86_64' || profile.mode !== 'text' ||
-      typeof profile.label !== 'string' || !profile.label.trim()) throw new Error(`Invalid Linux/x86_64/text profile: ${id}/${engine}.`);
+  if (profile.type !== 'linux' || !['x86_64', 'aarch64'].includes(profile.arch) || profile.mode !== 'text' ||
+      typeof profile.label !== 'string' || !profile.label.trim()) throw new Error(`Invalid Linux/${profile.arch}/text profile: ${id}/${engine}.`);
   validateOverrides(Object.fromEntries(editableKeys.map(key => [key, profile[key]])));
   validatePorts(profile.serialPorts);
-  if (profile.firmware !== 'bios' || profile.boot !== 'disk' || profile.cdromInterface !== 'ide' ||
+  if (!['bios', 'efi'].includes(profile.firmware) || profile.boot !== 'disk' || profile.cdromInterface !== 'ide' ||
       !['virtio', 'e1000'].includes(profile.networkModel) ||
-      (engine === 'qemu' && (profile.acceleration !== 'kvm' || !['ide', 'virtio'].includes(profile.diskInterface))) ||
+      (engine === 'qemu' && (!['kvm', 'hvf', 'tcg', 'auto'].includes(profile.acceleration) || !['ide', 'virtio'].includes(profile.diskInterface))) ||
       (engine === 'vbox' && (profile.acceleration !== 'default' || profile.diskInterface !== 'sata'))) {
     throw new Error(`Invalid hardware profile: ${id}/${engine}.`);
+  }
+  if (engine === 'vbox' && profile.arch !== 'x86_64') {
+    throw new Error(`VirtualBox engine only supports x86_64 architecture: ${id}/vbox.`);
   }
   if (engine === 'qemu') {
     const args = profile.extraOptions;
     const pairs = Array.isArray(args) && args.length === 6
       ? Object.fromEntries([0, 2, 4].map(index => [args[index], args[index + 1]]))
       : {};
+    const expectedMachine = profile.arch === 'aarch64' ? 'virt' : 'q35';
     if (!Array.isArray(args) || args.length !== 6 || args.some(value => typeof value !== 'string') ||
         new Set(args.filter((_, index) => index % 2 === 0)).size !== 3 ||
-        pairs['-machine'] !== 'q35' || pairs['-cpu'] !== 'host' || pairs['-nic'] !== 'none') {
+        pairs['-machine'] !== expectedMachine || pairs['-cpu'] !== 'host' || pairs['-nic'] !== 'none') {
       throw new Error(`Invalid extraOptions:qemu for ${id}.`);
     }
   } else if (profile.extraOptions !== undefined) {

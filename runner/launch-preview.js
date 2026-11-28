@@ -12,7 +12,7 @@ function createLaunchPreview(ctx) {
   const {requireSessionEngine, imageById, readConfig, qemuOptionsFor, launchSettingsFor, imagePath} = ctx.catalog;
   const {sessionPaths, getNode, tempFile} = ctx.runtime;
   const {validateNetworkInterfaces, assignNetworkInterfaces} = ctx.nics;
-  const {qemuArgs, qemuAcceleration} = ctx.qemu;
+  const {qemuArgs, qemuAcceleration, qemuBinaryFor} = ctx.qemu;
   const {virtualBoxNetworkArgs, virtualBoxCommands, guestMediumCommand} = ctx.vbox;
   const {qemuOverlayArgs} = ctx.disks;
 
@@ -39,7 +39,7 @@ function createLaunchPreview(ctx) {
     const node = launched ? existing : {
       id, ...sessionPaths(id),
       generation: existing?.generation || 0,
-      engine, qemuAcceleration: engine.startsWith('qemu') ? qemuAcceleration(engine, false) : null,
+      engine, qemuAcceleration: engine.startsWith('qemu') ? qemuAcceleration(engine, image.arch, false) : null,
       launchSettings: launchSettingsFor(image.id, query.settings ? JSON.parse(query.settings) : {}),
       qemuOptions: null,
       networkInterfaces: previewInterfaces
@@ -64,7 +64,7 @@ function createLaunchPreview(ctx) {
     const profile = selectedProfile(readConfig(), image.id, engine);
     const fixed = {
       type: profile.type, arch: profile.arch, mode: profile.mode,
-      firmware: profile.firmware, acceleration: profile.acceleration, boot: profile.boot,
+      firmware: profile.firmware, acceleration: isQemu ? (previewNode.qemuAcceleration || 'tcg') : profile.acceleration, boot: profile.boot,
       diskInterface: profile.diskInterface, networkModel: profile.networkModel,
       cdromInterface: profile.cdromInterface, extraOptions: profile.extraOptions || []
     };
@@ -73,7 +73,7 @@ function createLaunchPreview(ctx) {
       : [];
     const vboxMediumCommand = launched && !isQemu ? [[ctx.commands.VBOXMANAGE, ...guestMediumCommand(previewNode)]] : [];
     const launchCommands = isQemu
-      ? [...(launched ? [] : [[ctx.commands.QEMU_IMG, ...qemuOverlayArgs(image, overlay)]]), [ctx.commands.QEMU_SYSTEM_X86_64, ...qemuArgs(previewNode, image, overlay)]]
+      ? [...(launched ? [] : [[ctx.commands.QEMU_IMG, ...qemuOverlayArgs(image, overlay)]]), [qemuBinaryFor(image.arch), ...qemuArgs(previewNode, image, overlay)]]
       : launched
         ? [[ctx.commands.VBOXMANAGE, 'modifyvm', node.vmName, '--memory', String(userSettings.memory), '--cpus', String(userSettings.cpus), '--rtcuseutc', userSettings.clock === 'utc' ? 'on' : 'off', ...virtualBoxNetworkArgs(previewNode, image)], ...vboxMediumCommand, [ctx.commands.VBOXMANAGE, 'startvm', node.vmName, '--type', 'headless']]
         : virtualBoxCommands(previewNode, image).map(args => [ctx.commands.VBOXMANAGE, ...args]);

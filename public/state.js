@@ -31,6 +31,7 @@ export const store = {
   images: [],
   // Engines the runner has (GET /api/general-settings), for the Engine select.
   availableEngines: [],
+  qemuAcceleration: 'kvm',
   namingSchemes: null,
   activeId: null,
   activePaneIndex: 0,

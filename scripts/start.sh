@@ -21,9 +21,12 @@
 # ./scripts/runner.sh yourself in two terminals.
 set -euo pipefail
 
-script_path="$(readlink -f -- "${BASH_SOURCE[0]}")"
+script_path="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")"
 root="$(cd -- "$(dirname -- "$script_path")/.." && pwd -P)"
 cd -- "$root"
+resolve_path() {
+  node -e 'console.log(require("path").resolve(process.argv[1]))' "$1"
+}
 usage() {
   echo "Usage: $0 [server options]   (node server/main.js --help lists them; --listen PORT also goes to the runner) [--runner-runtime DIR]"
 }
@@ -49,14 +52,14 @@ while (( $# )); do
         --listen) port="$1" ;;
         --bind) bind="$1" ;;
         --runner-grace) grace_given=1 ;;
-        --runtime) runtime="$(realpath -m -- "$1")"; runtime_given=1 ;;
+        --runtime) runtime="$(resolve_path "$1")"; runtime_given=1 ;;
       esac
       server_args+=("$1")
       shift ;;
     --runner-runtime)
       shift
       (( $# )) || { echo "--runner-runtime requires a directory" >&2; exit 2; }
-      runner_runtime="$(realpath -m -- "$1")"
+      runner_runtime="$(resolve_path "$1")"
       runner_given=1
       shift ;;
     --local-runner) local_given=1; server_args+=("$1"); shift ;;
@@ -137,9 +140,21 @@ stop_all() {
 trap 'stop_all; exit 0' INT TERM
 trap stop_all EXIT
 
+# Portable setsid and line-buffered sed (macOS lacks setsid and GNU sed -u).
+run_setsid() {
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$@"
+  else
+    python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+  fi
+}
+sed_unbuf() {
+  if [[ "$(uname -s)" == Darwin ]]; then sed -l "$@"; else sed -u "$@"; fi
+}
+
 # The runner starts once the server listens on its port (the token file exists by then: the server creates it before it
 # listens). It would retry anyway, but a dead server must not leave it waiting: this script ends when either one exits.
-setsid ./scripts/server.sh "${server_args[@]}" > >(sed -u 's/^/[server] /') 2>&1 &
+run_setsid ./scripts/server.sh "${server_args[@]}" > >(sed_unbuf 's/^/[server] /') 2>&1 &
 server_pid=$!
 listening=0
 for _ in {1..150}; do
@@ -148,7 +163,7 @@ for _ in {1..150}; do
   sleep 0.2
 done
 if (( listening )) && [[ -n "$token_file" ]] && kill -0 "$server_pid" 2>/dev/null; then
-  setsid ./scripts/runner.sh --port "$port" "${host_args[@]}" --token-file "$token_file" "${runtime_args[@]}" --exit-on-disconnect > >(sed -u 's/^/[runner] /') 2>&1 &
+  run_setsid ./scripts/runner.sh --port "$port" "${host_args[@]}" --token-file "$token_file" "${runtime_args[@]}" --exit-on-disconnect > >(sed_unbuf 's/^/[runner] /') 2>&1 &
   runner_pid=$!
 elif kill -0 "$server_pid" 2>/dev/null; then
   echo "The server does not listen on port $port after 30 seconds; stopping it." >&2

@@ -6,24 +6,32 @@ prepare_debian_image() {
   # The caller's ID keeps downloaded source, raw output, and VDI output isolated
   # for each Debian cloud profile.
   local id="$1"
+  local deb_arch="amd64" target_arch="x86_64"
+  if [[ "$id" == *-arm64* ]]; then
+    deb_arch="arm64"
+    target_arch="aarch64"
+  fi
   local source_dir="$SOURCES/$id" raw="$IMAGES/$id.raw" vdi="$IMAGES/$id.vdi"
   local cloud_source sums url='https://cloud.debian.org/images/cloud/trixie/latest'
   # Not local: the EXIT trap below runs after this function has returned.
   temp_dir=''; qemu_pid=''; socket_dir=''
   mkdir -p "$source_dir"
-  cloud_source="$source_dir/debian-13-genericcloud-amd64.qcow2"
+  cloud_source="$source_dir/debian-13-genericcloud-$deb_arch.qcow2"
   sums="$source_dir/SHA512SUMS"
   if prepare_sources; then
-    fetch_file "$url/debian-13-genericcloud-amd64.qcow2" "$cloud_source"
+    fetch_file "$url/debian-13-genericcloud-$deb_arch.qcow2" "$cloud_source"
     fetch_file "$url/SHA512SUMS" "$sums"
     # Verify the downloaded cloud image against Debian's published checksum list.
-    (cd "$source_dir" && grep -E '[ *]debian-13-genericcloud-amd64\.qcow2$' SHA512SUMS | sha512sum -c -)
+    (cd "$source_dir" && grep -E "[ *]debian-13-genericcloud-$deb_arch\\.qcow2\$" SHA512SUMS | sha512_check -)
   fi
   if ! prepare_images; then return 0; fi
 
   if [[ ! -s "$raw" ]]; then
     [[ -s "$cloud_source" ]] || { echo "Missing source image: $cloud_source (run --sources first)." >&2; return 1; }
-    require_commands qemu-system-x86_64 qemu-img genisoimage python3 base64
+    local qemu_bin="qemu-system-$target_arch"
+    local iso_tool
+    iso_tool="$(genisoimage_cmd)"
+    require_commands "$qemu_bin" qemu-img python3 base64
     # Fail in seconds, before any VM starts, when apt in the VM could not reach the mirrors.
     check_debian_mirrors "$id"
     guest_proxy_note
@@ -38,10 +46,10 @@ prepare_debian_image() {
     # Cloud-init creates the lab account, enables both consoles, and configures the
     # network of the finished image (no DHCP client: the labs set the addresses).
     local hook_b64 unit_b64 qga_conf_b64 finalize_b64
-    hook_b64="$(base64 -w 0 "$ROOT/scripts/prepare/resources/guest-start.sh")"
-    unit_b64="$(base64 -w 0 "$ROOT/scripts/prepare/resources/qemuweb-start.service")"
-    qga_conf_b64="$(base64 -w 0 "$ROOT/scripts/prepare/resources/qemu-ga.conf")"
-    finalize_b64="$(base64 -w 0 "$ROOT/scripts/prepare/resources/debian-cloud-finalize.sh")"
+    hook_b64="$(base64_encode_file "$ROOT/scripts/prepare/resources/guest-start.sh")"
+    unit_b64="$(base64_encode_file "$ROOT/scripts/prepare/resources/qemuweb-start.service")"
+    qga_conf_b64="$(base64_encode_file "$ROOT/scripts/prepare/resources/qemu-ga.conf")"
+    finalize_b64="$(base64_encode_file "$ROOT/scripts/prepare/resources/debian-cloud-finalize.sh")"
     # The VM cannot see this shell's environment: give cloud-init the proxy for apt
     # (empty: none). The file it writes is removed again by the finalize script.
     local apt_proxy_yaml='' guest_proxy
@@ -189,6 +197,7 @@ runcmd:
   - [passwd, -d, root]
   - [systemctl, enable, serial-getty@ttyS0.service]
   - [systemctl, enable, serial-getty@ttyS1.service]
+  - [systemctl, enable, serial-getty@ttyAMA0.service]
   - [systemctl, enable, getty@tty1.service]
   - [systemctl, enable, systemd-networkd.service]
   - [systemctl, enable, qemuweb-start.service]
@@ -211,11 +220,23 @@ ethernets:
 NETWORK_CONFIG
     qemu-img create -f qcow2 -F qcow2 -b "$cloud_source" "$overlay"
     # Boot a temporary overlay so the downloaded base cloud image remains pristine.
-    genisoimage -quiet -output "$seed" -volid cidata -joliet -rock "$user_data" "$meta_data" "$network_config"
-    qemu-system-x86_64 -machine q35 -accel "$(prep_acceleration)" -m 1024 -smp 1 \
+    "$iso_tool" -quiet -output "$seed" -volid cidata -joliet -rock "$user_data" "$meta_data" "$network_config"
+    local accel machine_args=() seed_args=()
+    accel="$(prep_acceleration "$target_arch")"
+    if [[ "$target_arch" == aarch64 ]]; then
+      local cpu edk2
+      cpu="$([[ "$accel" == hvf || "$accel" == kvm ]] && echo host || echo max)"
+      edk2="$(find_edk2_firmware)"
+      machine_args=(-machine virt -accel "$accel" -cpu "$cpu" -bios "$edk2")
+      seed_args=(-cdrom "$seed")
+    else
+      machine_args=(-machine q35 -accel "$accel")
+      seed_args=(-drive "file=$seed,media=cdrom,readonly=on" -boot order=c)
+    fi
+    "$qemu_bin" "${machine_args[@]}" -m 1024 -smp 1 \
       -display none -monitor none -qmp "unix:$qmp_socket,server=on,wait=off" -serial "file:$serial_log" \
       -no-reboot -drive "file=$overlay,if=virtio,format=qcow2,discard=unmap,detect-zeroes=unmap" \
-      -drive "file=$seed,media=cdrom,readonly=on" -boot order=c -nic user,model=virtio-net-pci \
+      "${seed_args[@]}" -nic user,model=virtio-net-pci \
       >"$temp_dir/qemu.stdout" 2>"$temp_dir/qemu.stderr" &
     qemu_pid=$!
     build_log_info "Building the image in a VM" "$serial_log"
