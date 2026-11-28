@@ -100,6 +100,11 @@ the first and last, Enter or Space activates). Only the visible tab refreshes (e
 and nothing refreshes while the browser tab is in the background. A badge on a tab label shows a problem without opening it,
 refreshed about every 30 seconds: **Runners** counts the runners offline or paused (amber when one is offline), **WebSocket**
 the connections on polling (amber), **Sessions** the sessions with a running node, **Accounts** the disabled accounts.
+Under their title, **Sessions**, **Accounts**, **Runners** and **Logs** list the absolute paths, on the server machine, of the
+configuration files and directories they use, following the server options: the runtime directory and `bindings.json`; the
+users file (and the proxy key file with `--auth proxy`); the runners file, `config.json` and, with `--local-runner`, the local
+runner token file; the log directory, `admin.log` and `users.log`. **not created yet** marks a file that does not exist.
+Only the paths are shown, never a content.
 **Sessions** lists every session, the admin's own marked: user, session ID (8 hex characters, as in the runtime
 directory `sessions/<id>/`, `status.sh` and the logs), state (**active**: at least one running node, or
 **idle**), runner (the runner the session is placed on: its name and ID, for example `salle-12 (r-1a2b3c4d)`,

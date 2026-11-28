@@ -1,13 +1,14 @@
 // Admin page (/admin, administrators only), one tab at a time (admin-tabs.js): every session with its
 // metrics and the actions on sessions (observe, stop all, delete, bulk cleanup), account management,
 // the runners (admin-runners.js) and the status of one of them (admin-runner-status.js), the Socket.IO connections and the WebSocket test (admin-connections.js),
-// and the last entries of admin.log and users.log. Only the visible tab refreshes. Every change goes
+// and the last entries of admin.log and users.log. Every tab but WebSocket lists the paths it uses on the server (admin-paths.js). Only the visible tab refreshes. Every change goes
 // through /api/admin/*, which checks the role and writes logs/admin.log.
 import {sessionRunnerLabel, presenceLabel} from './admin-sessions.js';
 import {createRunnersPanel} from './admin-runners.js';
 import {createRunnerStatusPanel} from './admin-runner-status.js';
 import {createConnectionsPanel} from './admin-connections.js';
 import {createAdminTabs} from './admin-tabs.js';
+import {createPathsPanel} from './admin-paths.js';
 import {handleUnauthorized, setIdentityVia} from './session-expiry.js';
 import {initAbout} from './about.js';
 import {authNote, createAccountForm, createAccountBody} from './admin-accounts-rules.js';
@@ -403,10 +404,15 @@ function init() {
   restoreLogHeight();
 }
 
+const refreshPaths = createPathsPanel({api, lists: {sessions: $('paths-sessions'), accounts: $('paths-accounts'), runners: $('paths-runners'), logs: $('paths-logs')}});
+// The paths are read when a tab opens and after an action, not at each poll.
+const withPaths = refresh => options => { if (!options?.polling) refreshPaths(); return refresh(options); };
+
 // The refresh of each tab's panel; a tab never refreshes while it is hidden (admin-tabs.js).
 const adminTabs = createAdminTabs({
   bar: $('admin-tabs'),
-  refresh: {sessions: refreshSessions, accounts: options => refreshAccounts(options), runners: refreshRunners, websocket: refreshConnections, logs: options => refreshLog(options)},
+  refresh: {sessions: withPaths(() => refreshSessions()), accounts: withPaths(options => refreshAccounts(options)), runners: withPaths(() => refreshRunners()),
+    websocket: refreshConnections, logs: withPaths(options => refreshLog(options))},
   badgeData: {sessions: () => api('/sessions'), accounts: () => api('/users'), runners: () => api('/runners'), websocket: () => api('/connections')},
   isBusy: () => document.querySelector('dialog[open]') !== null
 });
