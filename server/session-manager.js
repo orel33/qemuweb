@@ -245,6 +245,11 @@ class SessionManager extends EventEmitter {
     return entry?.state === 'online' && entry.client === workspace.runner.client;
   }
 
+  // A new --runner-grace (the Server tab of /admin): for the next losses, a running grace period keeps its end.
+  setGraceSeconds(seconds) {
+    this.graceMs = seconds * 1000;
+  }
+
   // Whole seconds before the sessions of an offline runner are dropped, or null when no grace period runs for it.
   graceLeft(runnerId) {
     const end = this.graceEnds.get(runnerId);

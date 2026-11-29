@@ -6,7 +6,8 @@ export const TABS = [
   {id: 'accounts', label: 'Accounts', panel: 'panel-accounts', badge: true},
   {id: 'runners', label: 'Runners', panel: 'panel-runners', badge: true},
   {id: 'websocket', label: 'WebSocket', panel: 'panel-websocket', badge: true},
-  {id: 'logs', label: 'Logs', panel: 'panel-logs', badge: false}
+  {id: 'logs', label: 'Logs', panel: 'panel-logs', badge: false},
+  {id: 'server', label: 'Server', panel: 'panel-server', badge: false}
 ];
 
 // "#runners" -> "runners"; an unknown or empty fragment gives the first tab.

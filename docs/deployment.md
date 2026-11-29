@@ -369,6 +369,8 @@ action appends one line:
 | `stop-all`, `delete-session` | `login`. |
 | `session-reset` | `login`: the admin holding control reset that user's session. |
 | `bulk-delete` | `logins`. |
+| `set-option` | `option`, `from`, `to`: an option changed in the **Server** tab of `/admin`, until the next restart. |
+| `reload-proxy-key` | none: the proxy key file read again from the **Server** tab. |
 | `create-account` | `login`, `role`. |
 | `reset-password`, `disable-account`, `enable-account` | `login`. |
 | `set-role` | `login`, `role`. |

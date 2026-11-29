@@ -25,7 +25,8 @@ const {ADMIN_LOG, USERS_LOG, createAudit, createUserLog} = require('./audit');
 const {createAdminRouter, observationGate, adminPage} = require('./routes/admin');
 const {connectHint} = require('./routes/admin-runners');
 const {bannerLines} = require('./listen');
-const {adminPaths} = require('./admin-paths');
+const {createAdminSettings} = require('./admin-settings');
+const {serverSpec} = require('./options');
 const {runnerHost} = require('../common/bind');
 
 function serve({root, settings}) {
@@ -118,8 +119,9 @@ function serve({root, settings}) {
   // change the caller's own session.
   app.use('/api', observationGate(manager, {control: {admin: sockets.controlAdmin, touch: sockets.controlTouch}}));
   app.use('/api/admin', createAdminRouter({manager, auth, audit, disconnectUser: sockets.disconnectUser, browsers: sockets.browsers, connections: sockets.connections, logDir, port, host: runnerHost(bind), runtime: settings.given.has('--runtime') ? runtime : null, localRunner: localRunner !== null,
-    runnerStore, runnerTokens, runnerGrace: settings.runnerGrace, trustProxy: settings.trustProxy !== null,
-    paths: () => adminPaths({root, settings, localRunner: localRunner !== null})}));
+    runnerStore, runnerTokens, runnerGrace: () => settings.runnerGrace, trustProxy: settings.trustProxy !== null,
+    serverSettings: createAdminSettings({root, spec: serverSpec(root), settings, localRunner: localRunner !== null,
+      apply: {runnerGrace: seconds => manager.setGraceSeconds(seconds)}})}));
   // API requests go to the router of the user's own session (implicit: opened at first use, empty
   // and unplaced, without any runner), or of the observed session. Only the owner's requests count as activity.
   app.use((req, res, next) => {

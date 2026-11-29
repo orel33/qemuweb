@@ -396,7 +396,7 @@ order. State that several modules reassign lives on the `store` object of
 `state.js`. `monitor-terminal.js`, `session-log.js`, `network-node-icons.js`, `view-state.js` and
 `topology-graphic.js` (layout, link routing and SVG drawing of the Graphic view) remain classic scripts, also loaded by unit tests.
 `login.html` and its module `login.js` form the separate login page;
-`admin.html` and `admin.js` the Admin page `/admin`, served to admins only, one tab at a time (`admin-tabs.js` for the tab bar, the refresh rules and the badges; `admin-tabs-rules.js` for the pure rules; `admin-sessions.js` the Runner column of the Sessions tab: the runner's name and ID, `local`, or `not placed`, next to the session ID, ADM03; `admin-paths.js` the paths on the server of the Sessions, Accounts, Runners and Logs tabs, `GET /api/admin/paths` built by `server/admin-paths.js`). Only the visible tab polls, none while the browser tab is hidden.
+`admin.html` and `admin.js` the Admin page `/admin`, served to admins only, one tab at a time (`admin-tabs.js` for the tab bar, the refresh rules and the badges; `admin-tabs-rules.js` for the pure rules; `admin-sessions.js` the Runner column of the Sessions tab: the runner's name and ID, `local`, or `not placed`, next to the session ID, ADM03; `admin-settings.js` the Server tab: the server options and derived files, `GET` and `PATCH /api/admin/settings` and `POST /api/admin/settings/proxy-key/reload`, answered by `server/admin-settings.js`; an option marked `hot` in `server/options.js` must be read at each use). Only the visible tab polls, none while the browser tab is hidden.
 
 | Module | Role |
 | --- | --- |

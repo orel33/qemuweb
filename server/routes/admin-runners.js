@@ -70,6 +70,8 @@ const registerCommand = (origin, token) => {
 };
 
 function createRunnersRouter({manager, store, tokens, audited, port, host, runtime = null, localRunner = false, graceSeconds, trustProxy = false, statusTimeoutMs = 5000}) {
+  // A number, or a function: --runner-grace may change while the server runs.
+  const currentGrace = () => (typeof graceSeconds === 'function' ? graceSeconds() : graceSeconds);
   const router = express.Router();
   const {registry} = manager;
   const summaryOf = id => runnerSummaries({registry, manager, store}).find(runner => runner.id === id);
@@ -78,7 +80,7 @@ function createRunnersRouter({manager, store, tokens, audited, port, host, runti
   router.get('/', (_req, res) => {
     const runners = runnerSummaries({registry, manager, store});
     res.json({runners, connectHint: connectHint({runners, port, host, runtime, localRunner}), registrationTokens: tokens.pending(),
-      runnerGraceSeconds: graceSeconds, lifetimes: LIFETIMES_MINUTES});
+      runnerGraceSeconds: currentGrace(), lifetimes: LIFETIMES_MINUTES});
   });
 
   router.post('/registration-tokens', (req, res) => {

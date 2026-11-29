@@ -493,6 +493,8 @@ date, `result` is `"ok"` or `"error: <message>"`.
 | `stop-all`, `delete-session` | `{login}` | admin API on a session |
 | `session-reset` | `{login}` | the admin holding control reset that user's session (also in the user's `users.log` with `by`) |
 | `bulk-delete` | `{logins}` | several sessions |
+| `set-option` | `{option, from, to}` | a server option changed in the Server tab |
+| `reload-proxy-key` | `{}` | proxy key file read again |
 | `create-runner-token`, `cancel-runner-token` | `{minutes}`, `{id}` | registration tokens |
 | `register-runner` | `{runnerId, name}` | a runner registers (`admin` is the creator of the token) |
 | `pause-runner`, `resume-runner`, `revoke-runner`, `remove-runner` | `{runnerId}` | runner administration |
