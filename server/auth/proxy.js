@@ -52,7 +52,7 @@ function textHeader(value, max) {
   return text || null;
 }
 
-// keys: the accepted keys (readProxyKeys); store: the users store; userLog receives proxy-refused events; `now` is injected by tests only.
+// keys: the accepted keys (readProxyKeys), replaced by setKeys; store: the users store; userLog receives proxy-refused events; `now` is injected by tests only.
 // resolve(headers) answers one of:
 //   {status: 'none'}                          no X-Proxy-Key, or the key without X-Remote-User: no identity from the proxy
 //   {status: 'refused', code, reason}         to answer with the HTTP status `code` (wrong key, invalid login, disabled account)
@@ -94,7 +94,7 @@ function createProxyIdentity({keys, store, userLog = {record() {}}, now = Date.n
     return {login, role: account ? account.role : 'student', via: 'proxy'};
   }
 
-  return {resolve, current};
+  return {resolve, current, setKeys: next => { keys = next; }};
 }
 
 module.exports = {readProxyKeys, createProxyIdentity, sameKey, matchesAnyKey};

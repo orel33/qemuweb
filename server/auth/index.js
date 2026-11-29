@@ -12,15 +12,16 @@
 //   requireAdmin             Express middleware: 403 unless req.user has the role admin
 //   socketMiddleware         io.use() handler setting socket.data.user the same way
 //   currentUser(login, via)  {login, role} of an account allowed now (via 'proxy': any login that is not disabled), else null
+//   reloadProxyKeys(headers) reads --proxy-key-file again -> {keys: 1 or 2}; refused unless it holds the key of this request
 // Cross-site request (Origin/CSRF) checks are deferred to milestone 8: until then the
 // SameSite=Lax cookie is the only protection, so QemuWeb needs its own domain name.
 // Settings (server/options.js): authMode, usersFile, sessionHours (the sliding cookie lifetime), proxyKeyFile,
-// logoutUrl.
+// logoutUrl. sessionHours and logoutUrl may change while the server runs: they are read at each use.
 const path = require('path');
 const express = require('express');
 const {hashPassword, verifyPassword} = require('./passwords');
 const {createUsersStore, LOGIN_PATTERN} = require('./users-store');
-const {readProxyKeys, createProxyIdentity} = require('./proxy');
+const {readProxyKeys, createProxyIdentity, matchesAnyKey} = require('./proxy');
 const {COOKIE_NAME, newSecret, signSession, verifySession, parseCookies, sessionCookie} = require('./cookie');
 
 const LOCAL_USER = Object.freeze({login: 'local', role: 'admin'});
@@ -42,7 +43,7 @@ function createAuth({settings, now = Date.now, secret = newSecret(), userLog = {
   const mode = settings.authMode;
   const usesProxy = mode === 'proxy';
   const usesPassword = mode === 'password';
-  const lifetimeMs = Math.round(settings.sessionHours * 3600 * 1000);
+  const lifetimeMs = () => Math.round(settings.sessionHours * 3600 * 1000);
   const store = createUsersStore(settings.usersFile);
   // Unknown logins still cost one scrypt verification, like known ones.
   const dummyHash = hashPassword('qemuweb-unknown-user');
@@ -55,7 +56,7 @@ function createAuth({settings, now = Date.now, secret = newSecret(), userLog = {
     const time = now();
     const previous = lastProxySeen.get(user.login);
     lastProxySeen.set(user.login, time);
-    if (previous === undefined || time - previous >= lifetimeMs) userLog.record(user.login, 'login', {via: 'proxy'});
+    if (previous === undefined || time - previous >= lifetimeMs()) userLog.record(user.login, 'login', {via: 'proxy'});
   }
 
   // The identity of a request or handshake from its headers: {user} (the proxy's, else the cookie's), {refused: code}
@@ -99,8 +100,9 @@ function createAuth({settings, now = Date.now, secret = newSecret(), userLog = {
 
   function setSessionCookie(req, res, login) {
     const issued = now();
-    const value = signSession(secret, {login, issued, expires: issued + lifetimeMs});
-    res.append('Set-Cookie', sessionCookie(value, {maxAgeMs: lifetimeMs, secure: req.secure}));
+    const lifetime = lifetimeMs();
+    const value = signSession(secret, {login, issued, expires: issued + lifetime});
+    res.append('Set-Cookie', sessionCookie(value, {maxAgeMs: lifetime, secure: req.secure}));
   }
 
   function clearSessionCookie(req, res) {
@@ -179,7 +181,20 @@ function createAuth({settings, now = Date.now, secret = newSecret(), userLog = {
     next();
   }
 
-  return {mode, usersFile: store.file, userCount: () => store.count(), authenticate,
+  // A key rotation without restart. The caller keeps its access: the new keys must hold the one it came with.
+  function reloadProxyKeys(headers) {
+    const refuse = message => Object.assign(new Error(message), {status: 409});
+    if (!proxy) throw refuse('There is no proxy key without --auth proxy.');
+    const keys = readProxyKeys(settings.proxyKeyFile);
+    const given = headers['x-proxy-key'];
+    if (typeof given !== 'string' || !matchesAnyKey(given, keys)) {
+      throw refuse('Keys unchanged: the file does not hold the key of this request. Keep the current key in it until the front end sends the new one.');
+    }
+    proxy.setKeys(keys);
+    return {keys: keys.length};
+  }
+
+  return {mode, usersFile: store.file, userCount: () => store.count(), authenticate, reloadProxyKeys,
     register, identify, requireUser, requireAdmin, socketMiddleware, currentUser};
 }
 

@@ -67,6 +67,12 @@ const KINDS = {
   }
 };
 
+// The value of an option given as text, checked and converted as on the command line (or a UsageError).
+function parseValue(option, text) {
+  const value = KINDS[option.kind](option, text);
+  return option.convert ? option.convert(value) : value;
+}
+
 function defaultSettings(spec) {
   const settings = {given: new Set()};
   for (const option of spec.options) settings[option.key] = option.default ?? null;
@@ -85,8 +91,7 @@ function parseArguments(spec, argv) {
     if (!option) throw new UsageError(`Unknown option: ${name}`);
     if (option.metavar) {
       if (index + 1 >= argv.length) throw new UsageError(`Missing value for ${name} (${name} ${option.metavar})`);
-      const value = KINDS[option.kind](option, argv[++index]);
-      settings[option.key] = option.convert ? option.convert(value) : value;
+      settings[option.key] = parseValue(option, argv[++index]);
     } else {
       settings[option.key] = option.value;
     }
@@ -214,4 +219,4 @@ function skipped(text) { console.log(`  - ${text}`); }
 function end() { console.log(''); }
 
 module.exports = {UsageError, parseArguments, defaultSettings, commandLine, usageError, abort, formatHelp, formatOptions, startupRows, banner,
-  printBanner, printOptions, heading, pass, warning, failure, skipped, end, invalid};
+  printBanner, printOptions, parseValue, shownValue, heading, pass, warning, failure, skipped, end, invalid};

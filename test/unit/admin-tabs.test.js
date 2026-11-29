@@ -19,8 +19,8 @@ const wrap = fn => (...args) => plain(fn(...args.map(plain)));
 const {tabFromHash, tabForKey, badgeFor, tabLabel, panelsToRefresh} = Object.fromEntries(
   ['tabFromHash', 'tabForKey', 'badgeFor', 'tabLabel', 'panelsToRefresh'].map(name => [name, wrap(rules[name])]));
 
-test('the tabs are Sessions, Accounts, Runners, WebSocket, Logs, each with a panel id present in admin.html', () => {
-  assert.deepEqual(TABS.map(tab => tab.label), ['Sessions', 'Accounts', 'Runners', 'WebSocket', 'Logs']);
+test('the tabs are Sessions, Accounts, Runners, WebSocket, Logs, Server, each with a panel id present in admin.html', () => {
+  assert.deepEqual(TABS.map(tab => tab.label), ['Sessions', 'Accounts', 'Runners', 'WebSocket', 'Logs', 'Server']);
   const html = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8');
   for (const tab of TABS) assert.match(html, new RegExp(`<section id="${tab.panel}"`), tab.id);
   assert.match(html, /id="admin-tabs" role="tablist"/);
@@ -35,11 +35,11 @@ test('the URL fragment gives the tab; unknown or empty means Sessions', () => {
 
 test('arrow keys wrap, Home and End jump, other keys do nothing', () => {
   assert.equal(tabForKey(TABS, 'sessions', 'ArrowRight'), 'accounts');
-  assert.equal(tabForKey(TABS, 'logs', 'ArrowRight'), 'sessions');
-  assert.equal(tabForKey(TABS, 'sessions', 'ArrowLeft'), 'logs');
+  assert.equal(tabForKey(TABS, 'server', 'ArrowRight'), 'sessions');
+  assert.equal(tabForKey(TABS, 'sessions', 'ArrowLeft'), 'server');
   assert.equal(tabForKey(TABS, 'runners', 'ArrowLeft'), 'accounts');
   assert.equal(tabForKey(TABS, 'runners', 'Home'), 'sessions');
-  assert.equal(tabForKey(TABS, 'runners', 'End'), 'logs');
+  assert.equal(tabForKey(TABS, 'runners', 'End'), 'server');
   for (const key of ['Enter', ' ', 'a', 'ArrowDown', 'Tab']) assert.equal(tabForKey(TABS, 'runners', key), null, key);
 });
 

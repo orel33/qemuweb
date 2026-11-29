@@ -226,7 +226,9 @@ Notes:
 
 The key file `/etc/qemuweb/proxy-key` accepts one key, or two (one per line, either is valid; a third line, an empty line in
 the middle or a key shorter than 16 characters stops the server at startup). So the key changes without any request refused.
-Run on the server as `qemuweb`; the restarts of the server keep the machines of the local runner.
+Run on the server as `qemuweb`; the restarts of the server keep the machines of the local runner. Both restarts below can
+be replaced by **Reload** on `--proxy-key-file` in `/admin`, tab **Server**, opened through Apache: it keeps the old keys
+unless the file holds the key that Apache sends at that moment.
 
 ```sh
 # 1. add the new key as a second line, and restart the server: it accepts both

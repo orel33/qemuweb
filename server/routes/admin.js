@@ -114,8 +114,8 @@ function adminPage(root) {
 // server/ws-transports.js: the Connections panel); logDir holds admin.log and users.log; `port` is the
 // server's port and `runtime` its --runtime when given, else null, `localRunner` whether it runs with --local-runner (the Runners panel, routes/admin-runners.js,
 // which also takes the runners store, the registration tokens, --runner-grace and whether a proxy is trusted).
-// paths() lists the configuration files and directories of each tab.
-function createAdminRouter({manager, auth, audit, disconnectUser, browsers, connections, logDir, port, host, runtime, localRunner = false, runnerStore, runnerTokens, runnerGrace, trustProxy, paths = () => ({})}) {
+// serverSettings: the options of the server, those that may change and the proxy key reload (server/admin-settings.js).
+function createAdminRouter({manager, auth, audit, disconnectUser, browsers, connections, logDir, port, host, runtime, localRunner = false, runnerStore, runnerTokens, runnerGrace, trustProxy, serverSettings}) {
   const router = express.Router();
   const usersFile = auth.usersFile;
   router.use(auth.requireAdmin);
@@ -165,8 +165,23 @@ function createAdminRouter({manager, auth, audit, disconnectUser, browsers, conn
   // Live Socket.IO connections and the transport each one uses: {total, websocket, polling, items}. Read-only.
   router.get('/connections', (_req, res) => res.json(connections()));
 
-  // The configuration files and directories of each tab (server/admin-paths.js). Read-only.
-  router.get('/paths', (_req, res) => res.json(paths()));
+  // The Server tab (server/admin-settings.js): every option, and a change of one that does not need a restart.
+  router.get('/settings', (_req, res) => res.json(serverSettings.list()));
+  router.patch('/settings', (req, res) => {
+    const {option, value} = req.body || {};
+    if (typeof option !== 'string' || typeof value !== 'string' || option.length > 64 || value.length > 2048) {
+      return res.status(400).json({error: 'Give the option and its value, as text.'});
+    }
+    const target = {option, to: value};
+    audited(req, res, 'set-option', target, async () => {
+      const change = serverSettings.set(option, value);
+      Object.assign(target, change);
+      return change;
+    });
+  });
+  router.post('/settings/proxy-key/reload', (req, res) => {
+    audited(req, res, 'reload-proxy-key', {}, async () => auth.reloadProxyKeys(req.headers));
+  });
 
   router.use('/runners', createRunnersRouter({manager, store: runnerStore, tokens: runnerTokens, audited, port, host, runtime, localRunner, graceSeconds: runnerGrace, trustProxy}));
 

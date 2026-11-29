@@ -25,7 +25,6 @@
         <h2 id="sessions-title">Sessions</h2>
         <span class="admin-updated" id="sessions-updated" role="status"></span>
       </div>
-      <dl class="admin-paths" id="paths-sessions" aria-label="Paths on the server" hidden></dl>
       <div class="admin-toolbar">
         <button id="delete-selected" class="admin-tool act-red" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span id="delete-selected-label">Delete selected</span></button>
       </div>
@@ -42,7 +41,6 @@
     </section>
     <section id="panel-accounts" aria-labelledby="accounts-title">
       <div class="admin-section-head"><h2 id="accounts-title">Accounts</h2></div>
-      <dl class="admin-paths" id="paths-accounts" aria-label="Paths on the server" hidden></dl>
       <p class="admin-auth-note" id="accounts-auth" hidden><strong id="accounts-auth-title"></strong> (<code id="accounts-auth-option"></code>). <span id="accounts-auth-text"></span></p>
       <div class="admin-toolbar"><button id="show-create-account" class="admin-tool act-green" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>Create account</button></div>
       <p class="admin-error" id="accounts-error" role="alert" hidden></p>
@@ -58,7 +56,6 @@
         <h2 id="runners-title">Runners</h2>
         <span class="admin-updated" id="runners-updated" role="status"></span>
       </div>
-      <dl class="admin-paths" id="paths-runners" aria-label="Paths on the server" hidden></dl>
       <div class="admin-toolbar">
         <label for="runners-lifetime">Registration token valid for</label>
         <select id="runners-lifetime"></select>
@@ -119,8 +116,28 @@
         <span class="admin-actions"><a id="log-download" class="admin-button" href="/api/admin/logs/admin/download" title="Download the raw JSON lines file"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Download</a></span>
         <span class="admin-updated" id="log-status" role="status"></span>
       </div>
-      <dl class="admin-paths" id="paths-logs" aria-label="Paths on the server" hidden></dl>
       <pre class="admin-log-view" id="log-view" tabindex="0" aria-label="Last log entries"></pre>
+    </section>
+    <section id="panel-server" aria-labelledby="server-title">
+      <div class="admin-section-head">
+        <h2 id="server-title">Server</h2>
+        <span class="admin-updated" id="server-status" role="status"></span>
+      </div>
+      <p class="admin-runners-hint">A change applies at once and lasts until the server restarts: the command line stays the only lasting configuration.</p>
+      <p class="admin-error" id="server-error" role="alert" hidden></p>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Option</th><th>Comment</th><th>Value</th><th>Default</th><th>Origin</th></tr></thead>
+          <tbody id="server-options-body"></tbody>
+        </table>
+      </div>
+      <div class="admin-section-head admin-server-files"><h3>Derived files</h3></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>File</th><th>Comment</th><th>Path on the server</th></tr></thead>
+          <tbody id="server-files-body"></tbody>
+        </table>
+      </div>
     </section>
   </main>
   <dialog class="qemu-options create-dialog" id="admin-confirm" aria-labelledby="admin-confirm-title">

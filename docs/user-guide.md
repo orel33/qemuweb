@@ -93,18 +93,29 @@ works in it normally. At the top right of the header, admins have a button to
 the other page: **Admin** (`/admin`) from their session or an observed
 one, **My session** (`/`) from `/admin`. (The view toggle, at the bottom
 right, shows the view it switches to: **Graphic** or **Terminals**.) `/admin` shows one section at a time, chosen in a tab bar under
-the header: **Sessions** (the default), **Accounts**, **Runners**, **WebSocket** and **Logs**. The tab is kept in the URL fragment
+the header: **Sessions** (the default), **Accounts**, **Runners**, **WebSocket** and **Logs**, then **Server**. The tab is kept in the URL fragment
 (`/admin#runners`, `#accounts`, `#websocket`, `#logs`, `#sessions`): a reload or a shared link returns to that tab, and an
 unknown fragment means Sessions. The tabs follow the usual keyboard rules (Left and Right move between tabs, Home and End jump to
 the first and last, Enter or Space activates). Only the visible tab refreshes (every few seconds, and at once when it opens),
 and nothing refreshes while the browser tab is in the background. A badge on a tab label shows a problem without opening it,
 refreshed about every 30 seconds: **Runners** counts the runners offline or paused (amber when one is offline), **WebSocket**
 the connections on polling (amber), **Sessions** the sessions with a running node, **Accounts** the disabled accounts.
-Under their title, **Sessions**, **Accounts**, **Runners** and **Logs** list the absolute paths, on the server machine, of the
-configuration files and directories they use, following the server options: the runtime directory and `bindings.json`; the
-users file (and the proxy key file with `--auth proxy`); the runners file, `config.json` and, with `--local-runner`, the local
-runner token file; the log directory, `admin.log` and `users.log`. **not created yet** marks a file that does not exist.
-Only the paths are shown, never a content.
+The last tab, **Server** (`#server`), lists every option of the server with a short comment (the full `--help` text in the
+tooltip), the value in effect and its unit, the default and the origin (**default**, **command line**, which includes what
+`start.sh` and `demo.sh` pass, or **Server tab**), then the files derived from the options (`bindings.json`, the local runner
+token, `config.json`, `admin.log`, `users.log`) with their absolute paths. Only paths are shown, never the content of a file.
+Three options can be changed there, with **Apply**; the others read **restart required**:
+
+- `--session-hours` (hours): used for the next logins and each renewal; a cookie already issued keeps its end until then.
+- `--runner-grace` (seconds): used for the next runner losses; a grace period already running keeps its end.
+- `--logout-url`: used when a page is loaded again; an empty value removes the **Log out** button of the users identified by
+  the front end.
+
+With `--auth proxy`, **Reload** on `--proxy-key-file` reads the key file again, for a rotation without restart. It is refused,
+and the keys stay, unless the file holds the key of your own request: keep the old key in the file until the front end sends
+the new one. A change lasts until the server restarts; to keep it, change the command line (or the systemd options file).
+Every change and reload is written to `admin.log`.
+
 **Sessions** lists every session, the admin's own marked: user, session ID (8 hex characters, as in the runtime
 directory `sessions/<id>/`, `status.sh` and the logs), state (**active**: at least one running node, or
 **idle**), runner (the runner the session is placed on: its name and ID, for example `salle-12 (r-1a2b3c4d)`,
