@@ -56,6 +56,11 @@ button { cursor: pointer; }
    which are hidden in the Graphic view). */
 .machines #toggle-graphic-view { margin-left: auto; }
 body:not([data-view="graphic"]) .machines #toggle-graphic-view { margin-left: 12px; }
+/* The link style button of the Graphic view stands just before the view toggle. */
+body[data-view="graphic"] .machines #graphic-links { margin-left: auto; color: #c5c343; }
+body[data-view="graphic"] .machines #toggle-graphic-view { margin-left: 6px; }
+body:not([data-view="graphic"]) #graphic-links { display: none; }
+#graphic-links[aria-pressed="true"] { background: #355177; border-color: #70a8ff; }
 @media (max-width: 700px) { .nav-button span { display: none; } #nav-admin, #nav-session, #toggle-graphic-view { width: var(--control); padding: 0; } }
 body[data-view="graphic"] .page-controls, body[data-view="graphic"] #toggle-console-columns, body[data-view="graphic"] #toggle-switch-consoles { display: none; }
 button:disabled { opacity: .45; cursor: default; }
@@ -82,12 +87,19 @@ button:disabled { opacity: .45; cursor: default; }
 .network-controls[hidden] { display: none; }
 .network-controls-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #nic-list, #create-nic-list { display: grid; gap: 8px; }
-.nic-row { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 340px) minmax(0, 1fr) var(--control-field); align-items: center; gap: 12px; }
+.nic-row { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 340px) minmax(0, 1fr) var(--control-field) var(--control-field); align-items: center; gap: 12px; }
 .nic-row > span { color: #bdcddd; }
 .nic-row .nic-meta { min-width: 0; overflow: hidden; color: #9fb1c7; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .nic-row select { appearance: none; width: 100%; min-width: 0; max-width: 460px; height: var(--control-field); padding: 0 30px 0 10px; border: 1px solid #45586d; border-radius: 4px; background-color: #1a2633; background-image: linear-gradient(45deg, transparent 50%, #a9bed4 50%), linear-gradient(135deg, #a9bed4 50%, transparent 50%); background-position: calc(100% - 18px) 13px, calc(100% - 12px) 13px; background-size: 6px 6px; background-repeat: no-repeat; color: #e7edf5; font: 13px system-ui, sans-serif; box-shadow: none; }
 .nic-row select:disabled { opacity: 1; color: #aeb9c6; background-color: #303942; border-color: #46515d; -webkit-text-fill-color: #aeb9c6; }
 .nic-row button { width: var(--control-field); height: var(--control-field); padding: 0; border-radius: 4px; }
+/* Disconnect (amber) unplugs the cable, Remove (red) takes the card away. */
+.nic-button { display: grid; place-items: center; border: 1px solid #52677e; background: #223246; }
+.nic-button:hover:not(:disabled) { background: #304256; border-color: currentColor; }
+.nic-button:disabled { opacity: .35; cursor: default; }
+.nic-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nic-disconnect { color: #ffd17c; }
+.nic-remove { color: #ff9b9e; }
 .network-help { margin: 0; color: #bdc8d6; font-size: 13px; line-height: 1.5; }
 #network-locked { color: #ffd17c; }
 #network-locked[hidden] { display: none; }
@@ -230,14 +242,16 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 .graphic-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; flex: none; padding: 10px 16px; border-bottom: 1px solid #35404c; background: #17212c; }
 .graphic-heading h2 { margin: 0; font-size: 17px; }
 .graphic-heading p { margin: 0; color: #adc0d3; font-size: 12px; }
-.graphic-zoom, .graphic-style { display: flex; align-items: center; gap: 6px; }
+/* Why the plug and the Add interface button of the running hosts are greyed out. */
+.graphic-heading #graphic-network-note { display: flex; align-items: center; gap: 6px; color: #ffd17c; }
+#graphic-network-note svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.graphic-heading #graphic-network-note[hidden] { display: none; }
+.graphic-zoom { display: flex; align-items: center; gap: 6px; }
 .graphic-zoom { margin-left: auto; }
-.graphic-style { margin-left: 6px; }
-.graphic-zoom button, .graphic-style button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: var(--control-small); height: var(--control-small); padding: 4px 8px; font-size: 13px; }
-.graphic-zoom button, .graphic-style button { padding: 4px; }
-.graphic-style button[aria-pressed="true"] { background: #355177; border-color: #70a8ff; }
-.graphic-zoom button:focus-visible, .graphic-style button:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
-.graphic-zoom svg, .graphic-style svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.graphic-zoom button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: var(--control-small); height: var(--control-small); padding: 4px 8px; font-size: 13px; }
+.graphic-zoom button { padding: 4px; }
+.graphic-zoom button:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
+.graphic-zoom svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #graphic-zoom-level { min-width: 43px; color: #c9d9e8; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 /* The canvas never scrolls: the drawing is panned and zoomed inside it. No text selection. */
 #graphic-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background-color: #111a24; background-image: radial-gradient(#344454 0.8px, transparent 0.8px); background-size: var(--graphic-grid, 22px) var(--graphic-grid, 22px); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; outline: none; }
@@ -492,8 +506,8 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .terminal-scroll::-moz-range-thumb { width: 12px; height: 44px; border: 1px solid #a9bfd8; border-radius: 7px; background: #7894b1; }
 .terminal-scroll:disabled { cursor: default; opacity: .55; }
 @media (max-width: 850px) { main[data-layout="columns-2"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
-@media (max-width: 850px) { .nic-row { grid-template-columns: 95px minmax(0, 1fr) var(--control-field); gap: 6px; } .nic-row .nic-meta { grid-column: 2; grid-row: 2; } .nic-row button { grid-column: 3; grid-row: 1; } }
-@media (max-width: 600px) { header, .machines { padding-inline: 10px; gap: 7px; } .setting-row { grid-template-columns: 1fr; gap: 4px; } main { padding: 10px; } #graphic-workspace { margin: 10px; } .graphic-heading { gap: 6px 12px; padding: 10px 12px; } .graphic-zoom, .graphic-style { margin-left: 0; } }
+@media (max-width: 850px) { .nic-row { grid-template-columns: 95px minmax(0, 1fr) var(--control-field) var(--control-field); gap: 6px; } .nic-row .nic-meta { grid-column: 2; grid-row: 2; } .nic-row .nic-disconnect { grid-column: 3; grid-row: 1; } .nic-row .nic-remove { grid-column: 4; grid-row: 1; } }
+@media (max-width: 600px) { header, .machines { padding-inline: 10px; gap: 7px; } .setting-row { grid-template-columns: 1fr; gap: 4px; } main { padding: 10px; } #graphic-workspace { margin: 10px; } .graphic-heading { gap: 6px 12px; padding: 10px 12px; } .graphic-zoom { margin-left: 0; } }
 @media (max-width: 600px) { .host-create-actions { flex-wrap: wrap; } .host-action-options { flex-basis: 100%; } }
 /* Login page and account controls. */
 .login-page { overflow: auto; }

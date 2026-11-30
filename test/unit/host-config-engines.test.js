@@ -145,6 +145,16 @@ test('the network connections of a running host cannot change; its other setting
   assert.equal(node.networkInterfaces.length, 2, 'stopped: the cards change');
 });
 
+test('a cable named by start.sh (@SWPORT0@) can be unplugged on a stopped host: the start requires it', t => {
+  const {runner, session, emit} = setup(t);
+  const ID = 'h-00000003';
+  hostCommands['host.create']({session, runner, emit}, {body: {id: ID, name: 'cable', imageId: 'alpine'}});
+  const body = {...configureBody(runner, ID), startupDiskEnabled: true, guestMedia: {script: '#!/bin/sh\nifconfig @IFNAME0@ 192.168.0.@SWPORT0@/24\n', resources: []}, interfaces: [null]};
+  assert.doesNotThrow(() => hostCommands['host.configure']({session, runner, emit}, {nodeId: ID, body}));
+  assert.throws(() => hostCommands['host.configure']({session, runner, emit}, {nodeId: ID, body: {...body, interfaces: []}}), /unresolved variables/, 'a card that is gone is still refused');
+  assert.throws(() => runner.media.validateStartupTemplate(body.guestMedia.script, runner.getNode(ID).networkInterfaces, true), /@SWPORT0@/, 'as createGuestIso checks at start');
+});
+
 function configureBody(runner, id) {
   const current = hostCommands['host.config']({runner}, {nodeId: id});
   return {name: current.name, systemId: current.systemId, engine: current.engine, settings: current.settings,

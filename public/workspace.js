@@ -315,15 +315,17 @@ export function viewChanged() {
 }
 
 // Once the node list is loaded: restores the view saved in this browser (its nodes that still
-// exist), then the view is saved on each change. An observation tab restores nothing.
+// exist), then the view is saved on each change. The page always opens on the Graphic view, whatever
+// view was saved (the rest is restored: layout, panes, consoles, zoom). An observation tab restores
+// nothing (it may then follow a view).
 export function restoreSavedView() {
   if (viewRestored) return;
   viewRestored = true;
-  if (observing || !savedView) return;
-  const view = ViewState.normalizeView(savedView, machines);
+  const view = !observing && savedView ? ViewState.normalizeView(savedView, machines) : null;
   // Shown with this browser's link style preference, not the style saved with the view (it may be
   // one received while the view was driven).
-  if (view && view.panes.some(Boolean)) applyView({...view, linkStyle: graphicLinkPreference()});
+  if (view && view.panes.some(Boolean)) applyView({...view, mode: 'graphic', linkStyle: graphicLinkPreference()});
+  if (!store.graphicVisible) setGraphicView(true);
   publishView();
 }
 

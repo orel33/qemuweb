@@ -205,3 +205,29 @@ test('Host Settings adds an interface with the button and icon of the host cards
   assert.match(fs.readFileSync('public/index.html', 'utf8'), /<button id="add-nic" class="add-nic-button" type="button" title="Add a network interface"/);
   assert.match(fs.readFileSync('public/host-settings.js', 'utf8'), /addNic\.append\(TopologyGraphic\.actionIcon\('add-nic'\)\);/);
 });
+
+test('the page always opens on the Graphic view, whatever view was saved; the rest of the saved view is restored', () => {
+  const workspace = fs.readFileSync('public/workspace.js', 'utf8');
+  assert.match(workspace, /applyView\(\{\.\.\.view, mode: 'graphic', linkStyle: graphicLinkPreference\(\)\}\);/);
+  assert.match(workspace, /if \(!store\.graphicVisible\) setGraphicView\(true\);\s*publishView\(\);/);
+});
+
+test('the cards stay put when a cable, an interface or a node changes: those never placed are pinned first', () => {
+  const {buildGraph: build} = require('../../public/topology-graphic');
+  const sw = {id: 's1', kind: 'switch', hostname: 's1', interfaces: []};
+  const host = (id, link) => ({id, kind: 'host', hostname: id, interfaces: [link]});
+  const places = nodes => new Map(build(nodes).nodes.map(node => [node.id, {x: node.x, y: node.y}]));
+  const linked = places([sw, host('h1', 's1'), host('h2', 's1'), host('h3', 's1')]);
+  const unplugged = [sw, host('h1', null), host('h2', 's1'), host('h3', 's1')];
+  assert.notDeepEqual(places(unplugged), linked, 'the automatic layout depends on the links');
+  assert.deepEqual(new Map(build(unplugged, linked).nodes.map(node => [node.id, {x: node.x, y: node.y}])), linked, 'pinned, nothing moves');
+  const source = file => fs.readFileSync(`public/${file}.js`, 'utf8');
+  assert.match(source('graphic-edit'), /keepShownPositions\(\);\s*const saved = await requestJson\(nodeUrl\(hostId, 'config'\)/);
+  assert.match(source('host-settings'), /keepShownPositions\(\);\s*const data = await requestJson\(nodeUrl\(draft\.id, 'config'\), jsonRequest\('PUT'/);
+  assert.match(source('nodes'), /keepShownPositions\(\);\s*await requestJson\(nodeUrl\(id\), \{method: 'DELETE'\}/);
+});
+
+test('while a host runs, a note above the graph says to stop it before changing its network', () => {
+  assert.match(fs.readFileSync('public/index.html', 'utf8'), /<p id="graphic-network-note" role="status" hidden><svg [^\n]*<\/svg>Stop a host before changing its network connection\.<\/p>/);
+  assert.match(fs.readFileSync('public/graphic-view.js', 'utf8'), /graphicNetworkNote\.hidden = !graph\.nodes\.some\(node => node\.machine\.kind !== 'switch' && node\.machine\.running\);/);
+});

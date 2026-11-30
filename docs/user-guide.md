@@ -145,8 +145,8 @@ can:
   student's session, read-only: the same buttons as the student's page, the
   write actions greyed out instead of hidden (the tooltip of a greyed-out control says why). A banner of
   distinct colour shows the observed user, previous/next active session, a
-  session list, **Follow**, **Take control** and **My session**; **Admin**
-  stays in the header. Any user who has used QemuWeb since the server started can be observed, an empty
+  session list, **Follow**, **Take control** and, at its right end, a **close** button (a cross) that ends the
+  observation and goes back to **Admin → Sessions**; **Admin** stays in the header. Any user who has used QemuWeb since the server started can be observed, an empty
   session included (it shows as empty). Observing never opens a session: a user who has not used QemuWeb
   since the server started, or whose session was deleted, has none, and the page says so (*toto has no
   session: ...*) with **Take control** disabled.
@@ -398,8 +398,9 @@ naming scheme and the console font).
 
 ### Graphic view
 
-The **Graphic** button (bottom right) shows the network as a diagram; **Terminals** goes
-back. Each card shows the node name, its system, its state, and for a host its memory,
+The page opens on the **Graphic** view, which shows the network as a diagram; **Terminals** (bottom right) shows
+the consoles in panes, and **Graphic** goes back. This browser remembers the terminal layout, the open consoles
+and the zoom, not which of the two views you were in. Each card shows the node name, its system, its state, and for a host its memory,
 CPUs and how many interfaces are linked (for a switch, how many ports are in use). Hovering a
 card lists everything, including each interface's switch and port.
 
@@ -431,7 +432,7 @@ drawn for a host without an address or whose agent has not started yet (the firs
   without control cannot, even with **Follow** unchecked. Nodes nobody moved are placed
   automatically (a layered layout that limits crossings), and a loaded topology gets a fresh
   layout.
-- **Link style**: the button left of the zoom buttons switches the links between smooth **curves** (the
+- **Link style**: the button at the bottom right, just before **Terminals**, switches the links between smooth **curves** (the
   default) and **rectilinear** lines, made of horizontal and vertical segments only, like a classic network
   diagram. The icon shows the style a press switches to. Only the path of the links changes: the interface and
   port labels, the addresses, selection, hover and the recording colour are the same. The style is part of
@@ -475,7 +476,10 @@ drawn for a host without an address or whose agent has not started yet (the firs
   outlined, and the one aimed at lights up. With one free interface the host is connected at once; with several,
   pick one among the free ones. A host without a free interface cannot take a cable: add an interface or remove a
   link first. Release or click elsewhere, or press `Esc`, to drop the cable.
-- **The network of a host changes only while it is stopped**: stop it first to connect or unplug a cable, or to
+- In **Host Settings → Network**, each interface of a stopped host has **Disconnect** (an unplugged cable, amber),
+  which keeps the card, and **Remove** (a bin, red). A startup script that uses `@SWPORT<n>@` does not prevent
+  unplugging that card: it must be connected again when the host starts.
+- **The network of a host changes only while it is stopped** (a note above the graph says so while a host runs): stop it first to connect or unplug a cable, or to
   add or remove an interface (on the graph and in **Host Settings → Network**). Click a link to select it, then
   **Remove link** disconnects that interface of a stopped host (the interface itself stays; remove it in Host
   Settings).

@@ -193,3 +193,9 @@ test('CTL02: the owner\'s page shows the banner from the control state and sessi
   assert.match(read('index.html'), /class="control-banner" id="control-banner" role="status"/);
   assert.match(read('css/app.css'), /\.control-banner\[data-kind="observed"\] \{ background: #f2b84b; \}/);
 });
+
+test('the observation banner is closed by a cross that goes back to the sessions of Admin', () => {
+  const banner = read('index.html').match(/<div class="observe-banner" id="observe-banner"[\s\S]*?\n  <\/div>/)[0];
+  assert.match(banner, /<a id="observe-close" href="\/admin#sessions" class="observe-button act-blue" title="Close the observation and go back to Admin" aria-label="Close the observation and go back to Admin"><svg/);
+  assert.doesNotMatch(banner, /My session|href="\/"/);
+});

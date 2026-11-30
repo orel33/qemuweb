@@ -5,7 +5,7 @@ import {activeMachine, renderTabs, selectMachine, showStatusError, updateControl
 import {addHost, chooseRestartTiming, newNodeId, nextMachineName, scheduleSessionSync, startActiveMachine} from './nodes.js';
 import {engineSelect} from './node-dialogs.js';
 import {clearStartupTemplateError, defaultStartScript, renderGuestMedia, renderStartupTemplateValues, showStartupTemplateError, validateStartScriptDraft} from './startup-media.js';
-import {renderGraphic} from './graphic-view.js';
+import {keepShownPositions, renderGraphic} from './graphic-view.js';
 import {renderConsoleSettings} from './host-console-settings.js';
 import {engineSettingsNote} from './engine-select.js';
 
@@ -276,6 +276,30 @@ export async function refreshLaunchPreview(machine) {
   }
 }
 
+// Lucide icons "unplug" and "trash-2" (license: /icons/LICENSE-lucide.txt).
+const NIC_ICONS = {
+  disconnect: ['m19 5 3-3', 'm2 22 3-3', 'M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z', 'M7.5 13.5 10 11', 'M10.5 16.5 13 14',
+    'm12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z'],
+  remove: ['M10 11v6', 'M14 11v6', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2']
+};
+function nicButton(action, label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `nic-button nic-${action}`;
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  for (const d of NIC_ICONS[action]) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    icon.append(path);
+  }
+  button.append(icon);
+  return button;
+}
+
 export function renderNicControls(machine, list = nicList, addButton = addNic, onChange = () => { clearStartupTemplateError(); refreshLaunchPreview(machine); }) {
   list.replaceChildren();
   // The network of a host changes only while it is stopped.
@@ -291,9 +315,14 @@ export function renderNicControls(machine, list = nicList, addButton = addNic, o
       const option = document.createElement('option'); option.value = sw.id; option.textContent = `${sw.hostname}${sw.running ? '' : ' (stopped)'}`; select.append(option);
     }
     select.value = selected || '';
-    select.onchange = () => { machine.interfaces[index] = select.value || null; meta.textContent = ''; renderGraphic(); onChange(); };
+    // Unplugs the cable and keeps the card.
+    const disconnect = nicButton('disconnect', `Disconnect Ethernet interface ${index}`);
+    disconnect.disabled = locked || !selected;
+    select.onchange = () => { machine.interfaces[index] = select.value || null; disconnect.disabled = !select.value; meta.textContent = ''; renderGraphic(); onChange(); };
+    disconnect.onclick = () => { select.value = ''; select.onchange(); select.focus({preventScroll: true}); };
     const meta = document.createElement('span'); meta.className = 'nic-meta';
-    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×'; remove.title = `Remove Ethernet interface ${index}`; remove.disabled = locked;
+    const remove = nicButton('remove', `Remove Ethernet interface ${index}`);
+    remove.disabled = locked;
     remove.onclick = () => {
       const scrollTop = qemuOptionsPanel.scrollTop;
       machine.interfaces.splice(index, 1);
@@ -303,7 +332,7 @@ export function renderNicControls(machine, list = nicList, addButton = addNic, o
       (list.children[index]?.querySelector('select') || list.lastElementChild?.querySelector('select') || addButton).focus({preventScroll: true});
       onChange();
     };
-    row.append(label, select, meta, remove); list.append(row);
+    row.append(label, select, meta, disconnect, remove); list.append(row);
   }
 }
 
@@ -454,6 +483,7 @@ export function initHostSettings() {
         selectMachine(machine.id);
         if (autostart) await startActiveMachine();
       } else {
+        keepShownPositions();
         const data = await requestJson(nodeUrl(draft.id, 'config'), jsonRequest('PUT', payload), 'Cannot save host configuration.');
         const machine = machines.get(draft.id);
         if (machine) {

@@ -11,7 +11,7 @@ import {canWrite} from './observe.js';
 import {openCaptureDialog} from './capture-dialog.js';
 import {scheduleSessionSync} from './nodes.js';
 import {renderTabs, selectGraphicNode, showStatusError} from './workspace.js';
-import {graphicCanvas, graphicGraph, graphicLinkStyle, screenPoint, selectedGraphicLink, selectGraphicLink} from './graphic-view.js';
+import {graphicCanvas, graphicGraph, graphicLinkStyle, keepShownPositions, screenPoint, selectedGraphicLink, selectGraphicLink} from './graphic-view.js';
 
 const MAX_INTERFACES = 4;
 
@@ -172,6 +172,7 @@ async function setInterface(hostId, nic, switchId) {
     const interfaces = [...data.interfaces];
     if (nic > interfaces.length || nic >= MAX_INTERFACES) throw new Error('A host has at most four interfaces.');
     interfaces[nic] = switchId;
+    keepShownPositions();
     const saved = await requestJson(nodeUrl(hostId, 'config'), jsonRequest('PUT', {name: data.name, systemId: data.systemId, engine: data.engine,
       settings: data.settings, interfaces, guestMedia: data.guestMedia, startupDiskEnabled: data.startupDiskEnabled}), 'Cannot save host configuration.');
     const machine = machines.get(hostId);

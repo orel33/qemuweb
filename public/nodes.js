@@ -98,6 +98,7 @@ export async function closeMachine(id) {
   if (!await confirmAction(title, message, title)) return;
   if (machines.get(id) !== machine || machine.busy) return;
   try {
+    keepShownPositions();
     await requestJson(nodeUrl(id), {method: 'DELETE'}, 'Failed to remove host or switch');
     machines.delete(id);
     showPage(store.activeId !== id ? store.activeId : null);

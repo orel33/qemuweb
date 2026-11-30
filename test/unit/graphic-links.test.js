@@ -105,7 +105,8 @@ test('CTL04: the Link style button is a view control; the style is in the view s
   assert.match(button, /aria-pressed=/);
   assert.match(button, /title="Rectilinear links"/);
   assert.match(button, /aria-label="Rectilinear links"/);
-  assert.match(button, /class="view-control"/);
+  assert.match(button, /class="icon-button view-control"/);
+  assert.match(html, /id="graphic-links"[^\n]*\n    <button id="toggle-graphic-view"/, 'in the bottom toolbar, just before the view toggle');
   assert.doesNotMatch(button, /write-action/);
   assert.match(moduleSource('state'), /export const graphicLinksKey = 'qemuweb\.graphic-links'/);
   const view = moduleSource('graphic-view');
@@ -117,7 +118,7 @@ test('CTL04: the Link style button is a view control; the style is in the view s
   assert.match(view, /Curved links/);
   const workspace = moduleSource('workspace');
   assert.match(workspace, /setGraphicLinkStyle\(view\.linkStyle\);/, 'applyView shows the received style');
-  assert.match(workspace, /applyView\(\{\.\.\.view, linkStyle: graphicLinkPreference\(\)\}\)/, 'the saved view is restored with the preference');
+  assert.match(workspace, /applyView\(\{\.\.\.view, mode: 'graphic', linkStyle: graphicLinkPreference\(\)\}\)/, 'the saved view is restored with the preference');
   assert.match(read('view-state.js'), /'linkStyle'\]/);
   assert.doesNotMatch(moduleSource('load-dialog'), /graphicLinksKey/);
 });

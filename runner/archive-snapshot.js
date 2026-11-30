@@ -122,7 +122,7 @@ function createSessionSnapshot({session, runner, commands, emit}) {
       const startup = path.join(stage, host.id, 'startup');
       fs.mkdirSync(startup, {recursive: true});
       const media = readStartupFiles(startup);
-      if (values.startupDiskEnabled) validateStartupTemplate(media.script, host.network.interfaces, true);
+      if (values.startupDiskEnabled) validateStartupTemplate(media.script, host.network.interfaces);
       for (const kind of WORKING_DISKS) if (host.disks.includes(kind.format)) expectedFiles.add(`${host.id}/${kind.file}`);
     }
     const warnings = await archiveDisks.checkDisks(snapshot, stage, {discardDisks});

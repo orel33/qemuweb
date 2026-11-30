@@ -95,10 +95,8 @@ export function validateStartScriptDraft(machine) {
     const match = /^(IFNAME|SWPORT)([0-3])$/.exec(key);
     if (!match) { unresolved.add(token); return ''; }
     const index = Number(match[2]);
-    if (index >= interfaces.length) { unresolved.add(token); return ''; }
-    if (match[1] === 'SWPORT' && !interfaces[index]) {
-      unresolved.add(token);
-    }
+    // A card may be connected later: its switch is required when the host starts.
+    if (index >= interfaces.length) unresolved.add(token);
     return '';
   });
   const malformed = new Set([...remaining.matchAll(/@(?:HOSTNAME|IFNAME\d*|SWPORT\d*)(?![A-Za-z0-9_@])|\b(?:HOSTNAME|IFNAME\d+|SWPORT\d+)@/g)]

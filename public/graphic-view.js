@@ -24,6 +24,7 @@ import {startActiveMachine, stopActiveMachine} from './nodes.js';
 const graphicWorkspace = document.getElementById('graphic-workspace');
 export const graphicCanvas = document.getElementById('graphic-canvas');
 const graphicSummary = document.getElementById('graphic-summary');
+const graphicNetworkNote = document.getElementById('graphic-network-note');
 const graphicToggle = document.getElementById('toggle-graphic-view');
 const graphicZoomOut = document.getElementById('graphic-zoom-out');
 const graphicZoomIn = document.getElementById('graphic-zoom-in');
@@ -164,8 +165,8 @@ function setGraphicPosition(id, position) {
 // Nodes just created from this page, to put where they show at the next drawing of the Graphic view.
 const newNodes = new Set();
 
-// Before a node is created: the cards shown stay where they are (the automatic layout, computed again
-// with one more node, would move those never placed).
+// Before the nodes or the links change: the cards shown stay where they are. A card never placed has
+// the position of the automatic layout, which depends on the links and would be computed again.
 export function keepShownPositions() {
   if (!canWrite()) return;
   for (const node of graphicGraph?.nodes || []) {
@@ -307,6 +308,7 @@ export function renderGraphic() {
   // Moved to where they show: drawn again there (refreshEditTools may then move one to a clicked place).
   if (placeNewNodes(graph)) { renderGraphic(); return; }
   if (selectedLink && !graph.links.some(link => `${link.hostId}:${link.nicIndex}` === selectedLink)) selectedLink = null;
+  graphicNetworkNote.hidden = !graph.nodes.some(node => node.machine.kind !== 'switch' && node.machine.running);
   graphicSummary.textContent = `${graph.hosts} host${graph.hosts === 1 ? '' : 's'} · ${graph.switches} switch${graph.switches === 1 ? '' : 'es'} · ${graph.links.length} link${graph.links.length === 1 ? '' : 's'}`;
   if (wantedViewport) centerOn(wantedViewport);
   else if (fitPending && graph.nodes.length && fitToView()) fitPending = false;

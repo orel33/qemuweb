@@ -41,7 +41,8 @@ const commands = {
     const validatedMedia = guestMedia === undefined ? {script: defaultStartupScript(networkInterfaces), resources: []} : validateBootFiles(guestMedia);
     if (startupDiskEnabled !== undefined && typeof startupDiskEnabled !== 'boolean') throw new Error('Invalid startup disk option.');
     const buildStartupDisk = startupDiskEnabled ?? image.startupDiskEnabled;
-    if (buildStartupDisk) validateStartupTemplate(validatedMedia.script, networkInterfaces, true);
+    // A card start.sh refers to (@SWPORT<n>@) may be connected later: the start requires it.
+    if (buildStartupDisk) validateStartupTemplate(validatedMedia.script, networkInterfaces);
     const node = getNode(id, true, 'host');
     node.selectedImage = image;
     node.engine = engine;
@@ -97,7 +98,8 @@ const commands = {
     }
     const interfaces = JSON.stringify(body.interfaces) === JSON.stringify(oldSwitches)
       ? node.networkInterfaces : assignNetworkInterfaces(node, switches);
-    if (body.startupDiskEnabled) validateStartupTemplate(script, interfaces, true);
+    // A card start.sh refers to (@SWPORT<n>@) may be unplugged meanwhile: the start requires it.
+    if (body.startupDiskEnabled) validateStartupTemplate(script, interfaces);
     const previousName = node.hostname;
     const previousMedia = readStartupFiles(startupDirectory(node));
     const nextMedia = validateBootFiles({script, resources: media.resources});
