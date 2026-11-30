@@ -1,6 +1,7 @@
 // General Settings dialog: naming scheme and console font.
-import {generalSettings, saveGeneralSettings, store} from './state.js';
-import {applyConsoleAppearance, fitTerminals, panes} from './terminal.js';
+import {generalSettings, saveGeneralSettings} from './state.js';
+import {applyConsoleAppearance, fitTerminals} from './terminal.js';
+import {activePane} from './workspace.js';
 
 let consoleAppearanceChangedWhileOpen = false;
 
@@ -21,8 +22,8 @@ export function initGeneralSettings() {
     if (!consoleAppearanceChangedWhileOpen) return;
     requestAnimationFrame(() => {
       fitTerminals();
-      const pane = panes[store.activePaneIndex];
-      if (pane.machineId && !pane.element.hidden) pane.terminal.focus();
+      const pane = activePane();
+      if (pane?.machineId && !pane.element.hidden) pane.terminal.focus();
     });
   });
   namingSchemeSelect.addEventListener('change', () => { generalSettings.namingScheme = namingSchemeSelect.value; saveGeneralSettings(); });

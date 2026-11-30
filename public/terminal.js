@@ -8,6 +8,8 @@ import {canType, canWrite, observing, socketOptions} from './observe.js';
 import {createCaptureButton} from './capture-button.js';
 import {createPaneElement} from './pane-element.js';
 
+// The panes of the Terminals view (the first TERMINAL_COUNT), then those of the floating consoles of the
+// Graphic view (graphic-console.js, pane.floating).
 export const panes = [];
 
 // A pane shows a host's first serial console (view 'console', ttyS0) or its second one
@@ -177,12 +179,13 @@ export function usablePaneView(pane, view) {
   if (view === 'console2') return hasSecondConsole(machine) ? view : 'console';
   return 'console';
 }
-export function setPaneView(pane, view) {
+// focus: false for a view that is applied (a followed one), which must not take the keyboard.
+export function setPaneView(pane, view, {focus = true} = {}) {
   const machine = pane.machineId && machines.get(pane.machineId);
   if (!['console', 'console2', 'monitor', 'log'].includes(view) || !machine) return;
   if (usablePaneView(pane, view) !== view) return;
   pane.viewMenu.open = false;
-  if (pane.view === view) { pane.terminal.focus(); return; }
+  if (pane.view === view) { if (focus) pane.terminal.focus(); return; }
   pane.view = view;
   pane.monitorInput = '';
   pane.viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
@@ -194,7 +197,7 @@ export function setPaneView(pane, view) {
   updateConsoleHint(pane);
   viewChanged();
   if (pane.index === store.activePaneIndex) updateControls();
-  requestAnimationFrame(() => { fitTerminal(pane); pane.terminal.focus(); });
+  requestAnimationFrame(() => { fitTerminal(pane); if (focus) pane.terminal.focus(); });
 }
 function updatePaneViewMenuIcon(pane) {
   const selected = pane.viewButtons.find(button => button.dataset.view === pane.view);
@@ -326,6 +329,29 @@ function clearPaneConsole(pane) {
 
 // The four panes of the Terminals view, by position in the grid.
 const TERMINAL_PANES = ['Left', 'Right', 'Lower left', 'Lower right'];
+export const TERMINAL_COUNT = TERMINAL_PANES.length;
+export const terminalPanes = () => panes.slice(0, TERMINAL_COUNT);
+// Pane numbers are never reused: they name the elements, and the lowest connected pane of a node keeps its data.
+let nextPaneIndex = TERMINAL_COUNT;
+
+// A new pane for a floating console, with the console appearance; the caller puts pane.element in the
+// page, sets its node and attaches its socket (socket.js attachPaneSocket).
+export function addPane(labels) {
+  const pane = createPane(nextPaneIndex++, labels);
+  panes.push(pane);
+  pane.terminal.options.fontFamily = getComputedStyle(document.documentElement).getPropertyValue('--console-font-family').trim();
+  applyPaneFontSize(pane);
+  return pane;
+}
+
+export function removePane(pane) {
+  panes.splice(panes.indexOf(pane), 1);
+  pane.replayGeneration++;
+  pane.machineId = null;
+  pane.socket.disconnect();
+  pane.element.remove();
+  pane.terminal.dispose();
+}
 
 // Builds a pane (HTML, xterm, socket, menus and buttons); the caller puts pane.element in the page
 // and adds the pane to `panes`.

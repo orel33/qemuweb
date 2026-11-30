@@ -171,11 +171,13 @@ classic script shared by the server and the browser: `paneCount`,
                                  (Console ttyS0, Console ttyS1, Monitor, Log)
   switches: boolean,             switch consoles shown
   active:   nodeId | null,       the selected node (tab or graphic selection)
-  floating: boolean,             the floating console of the Graphic view is open on
-                                 the active node, shown whenever the Graphic view shows
-  geometry: {left, top, width, height} | null,
-                                 the floating console's window as fractions of the
-                                 Graphic view (#graphic-workspace); null = default
+  windows:  [{node, view, geometry}],
+                                 the floating consoles of the Graphic view, back to front (the
+                                 last one is in front), at most 12, one per node, shown
+                                 whenever the Graphic view shows; independent of the panes.
+                                 geometry: {left, top, width, height} | null, the window as
+                                 fractions of the Graphic view (#graphic-workspace); null =
+                                 not placed yet
   viewport: {cx, cy, k} | null, the pan and zoom of the Graphic view: the world point at
                                  the canvas center and the zoom; null = not shown yet
   linkStyle: 'curved' | 'rectilinear' }
@@ -186,9 +188,9 @@ classic script shared by the server and the browser: `paneCount`,
 dropped), known layouts and modes, `panes` and `views` of the right length (a view state without `views` is
 invalid), `views` entries among the five views, `panes` with strings or
 null; node IDs not in the given list become null, and a node shown in two panes is kept in the first one; the view of a pane left
-empty becomes `console`; `floating` must be a boolean and becomes false when the active node is unknown or in no
-pane; it stays true in the Terminals view, which hides the window without closing it, so that
-coming back to Graphic shows it again (CTL02). `geometry` is null or an object with exactly
+empty becomes `console`. `windows` is a list of at most 12 objects with exactly `node`, `view` and `geometry`; the window of a node
+not in the given list is dropped, and a node has one window (the first). The Terminals view keeps the windows without showing
+them (CTL02). A `geometry` is null or an object with exactly
 `left`, `top`, `width` and `height`, finite numbers clamped to [0, 1] (width and height at
 least 0.05) and rounded to 1e-4; anything else makes the view invalid (a view saved by an
 earlier version is dropped once, no migration). Fractions rather than pixels because the
@@ -216,14 +218,14 @@ the resulting `panes` is what is published.
 
 In the browser, `captureView()` reads the view and `applyView(view)` shows one
 (layout, switch consoles, the panes' nodes through the same
-assignment as the pane node menu, active node, mode, then the floating console
-opened or closed without taking the focus), without saving it and
+assignment as the pane node menu, mode, then the floating consoles opened, closed,
+ordered and placed without taking the focus, and last the selected node), without saving it and
 attaching only the consoles of panes whose node changes; then each pane's view
 (`setPaneView`), only if its node allows it (Monitor needs a QEMU host, ttyS1 a
 second console, else `console`; an observer is never shown the Monitor, a
 followed `monitor` shows the console). `viewChanged()`, at
 the end of `setPaneSessions` (so `showPage`), `focusPane` and
-`setGraphicView`, and when the floating console opens or closes, publishes the view (deduplicated with `sameView`) and saves
+`setGraphicView`, and when a floating console opens, closes, moves or comes to the front, publishes the view (deduplicated with `sameView`) and saves
 it as `{view}` in the browser; applying a received view does
 neither. The owner's page publishes `owner-view`, except while an admin
 controls its session; the controlling admin's page publishes
@@ -420,7 +422,7 @@ order. State that several modules reassign lives on the `store` object of
 | `graphic-view.js` | Graphic view: drawing, pan and zoom (a world-to-screen viewport, so node positions do not depend on the zoom and have no edge; published in the view state), node dragging (positions read from and sent to the server), selection, hover details, Terminals/Graphic switch. |
 | `captures.js`, `capture-dialog.js`, `capture-button.js`, `capture-live.js` | Traffic capture: the captures of each node (from the `captures` event and the list routes), the reasons, the interface labels, the preselection, the pane button state and the rules of ownership, saving and cleanup. `capture-dialog.js` is the Capture dialog (interface, live filter, Start/Stop, automatic save, live area), `capture-button.js` the pane bar button, and the link popover opens the dialog. `capture-live.js` is the live text area of the dialog (the last 2000 lines); there is no Capture view of a pane. |
 | `pane-element.js` | The HTML of one console pane: a numbered copy of the template of `index.html`. `terminal.js` (`createPane`) gives it its terminal, menus and socket. |
-| `graphic-console.js` | Floating console of the Graphic view: the console workspace shown as a movable, resizable window over the graph, with the selected node's pane only. |
+| `graphic-console.js` | Floating consoles of the Graphic view: up to 12 movable, resizable windows over the graph, one per node, each with a console pane of its own (`addPane`, `removePane` of `terminal.js`). Selecting in the Graphic view leaves the panes of the Terminals view as they are. A console shown both in a pane and in a window is added once to the node's buffer (`keepsConsole`, `socket.js`). |
 | `graphic-edit.js` | Editing in the Graphic view: add a node where clicked, connect a host interface to a switch, remove a link (`PUT /api/nodes/:nodeId/config`). |
 | `save-dialog.js` | The Save Session dialog (one status line, the options, the estimate, the steps; session ZIP, or only the topology with a checkbox), in the same frame as Load Session. |
 | `observe.js` | Observation tab (`/?observe=<login>`): target, socket options, banner and navigation, console control on both sides, following received view states. |

@@ -204,7 +204,7 @@ async function run() {
   // owner's page (here alice's switch in the last pane, as the pane node menu can do).
   const paneCount = {single: 1, 'columns-2': 2, 'rows-2': 2, 'grid-4': 4};
   const ownerView = view => {
-    const full = {mode: 'terminals', layout: 'columns-2', switches: true, active: aliceSwitch, floating: false, geometry: null, viewport: null, linkStyle: 'curved', ...view};
+    const full = {mode: 'terminals', layout: 'columns-2', switches: true, active: aliceSwitch, windows: [], viewport: null, linkStyle: 'curved', ...view};
     const count = paneCount[full.layout] || 0;
     return {panes: Array.from({length: count}, (_, index) => (index === count - 1 ? aliceSwitch : null)), views: Array(count).fill('console'), ...full};
   };
@@ -214,8 +214,8 @@ async function run() {
   observer.socket.emit('owner-view', ownerView({active: null})); // An observer's view is never relayed.
   for (const invalid of [{mode: 'invalid'}, {layout: 2}, {layout: 'columns-3'}, {switches: 'yes'}, {active: 3}, {layout: 'single', panes: [aliceSwitch, null]},
     {panes: [aliceSwitch]}, {panes: [aliceSwitch, null, null]}, {panes: [1, null]}, {panes: 'x'}, {views: ['console']}, {views: ['console', 'tty']}, {views: undefined},
-    {floating: 'yes'}, {floating: undefined}, {geometry: undefined}, {geometry: {left: 0, top: 0, width: 1}},
-    {geometry: {left: 0, top: 0, width: 1, height: 1, z: 1}}, {geometry: {left: '0', top: 0, width: 1, height: 1}},
+    {windows: undefined}, {windows: 'x'}, {windows: [{node: aliceSwitch, view: 'console'}]}, {windows: [{node: aliceSwitch, view: 'tty', geometry: null}]},
+    {windows: [{node: aliceSwitch, view: 'console', geometry: {left: 0, top: 0, width: 1, height: 1, z: 1}}]},
     {viewport: undefined}, {viewport: {cx: 0, cy: 0}}, {viewport: {cx: 0, cy: 1e6, k: 1}}, {viewport: {cx: 0, cy: 0, k: 'x'}},
     {linkStyle: undefined}, {linkStyle: 'straight'}]) aliceSession.socket.emit('owner-view', ownerView(invalid));
   // Unknown nodes become null, in the active node and in the panes; a node shown twice is kept once.
@@ -236,19 +236,17 @@ async function run() {
   aliceSession.socket.emit('owner-view', ownerView({layout: 'columns-2', views: ['console', 'log']}));
   await waitFor('pane view relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.views.join() === 'console,log'));
   assert.ok(!observer.events.some(item => ['owner-selected-node', 'owner-view-mode'].includes(item.event)));
-  // The floating console of the Graphic view (CTL01): relayed open on the active node, and
-  // (CTL02) kept open in the Terminals view, where it means "shown when the Graphic view comes back".
-  aliceSession.socket.emit('owner-view', ownerView({mode: 'graphic', floating: true}));
-  await waitFor('floating console relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.floating === true));
-  assert.deepEqual(observer.events.find(item => item.event === 'owner-view' && item.payload.floating).payload, ownerView({mode: 'graphic', floating: true}));
-  aliceSession.socket.emit('owner-view', ownerView({floating: true, views: ['console', 'monitor']}));
-  await waitFor('floating normalized', () => observer.events.some(item => item.event === 'owner-view' && item.payload.views.join() === 'console,monitor'));
-  assert.equal(observer.events.find(item => item.event === 'owner-view' && item.payload.views.join() === 'console,monitor').payload.floating, true,
-    'kept open in the Terminals view');
-  // Its geometry (CTL02): fractions of the Graphic view, clamped and rounded by the server.
-  aliceSession.socket.emit('owner-view', ownerView({mode: 'graphic', floating: true, geometry: {left: 0.123456, top: -1, width: 2, height: 0.5}}));
-  await waitFor('geometry relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.geometry));
-  assert.deepEqual(observer.events.find(item => item.event === 'owner-view' && item.payload.geometry).payload.geometry, {left: 0.1235, top: 0, width: 1, height: 0.5});
+  // The floating consoles of the Graphic view (CTL01, GRA02): relayed, and kept in the Terminals view, where
+  // they are shown when the Graphic view comes back.
+  const consoleWindow = {node: aliceSwitch, view: 'log', geometry: null};
+  aliceSession.socket.emit('owner-view', ownerView({windows: [consoleWindow, {node: 'h-00000000', view: 'console', geometry: null}]}));
+  await waitFor('floating console relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.windows.length));
+  assert.deepEqual(observer.events.find(item => item.event === 'owner-view' && item.payload.windows.length).payload, ownerView({windows: [consoleWindow]}),
+    'the window of an unknown node is dropped');
+  // Their geometry (CTL02): fractions of the Graphic view, clamped and rounded by the server.
+  aliceSession.socket.emit('owner-view', ownerView({mode: 'graphic', windows: [{...consoleWindow, geometry: {left: 0.123456, top: -1, width: 2, height: 0.5}}]}));
+  await waitFor('geometry relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.windows[0]?.geometry));
+  assert.deepEqual(observer.events.find(item => item.event === 'owner-view' && item.payload.windows[0]?.geometry).payload.windows[0].geometry, {left: 0.1235, top: 0, width: 1, height: 0.5});
   // The pan and zoom of the Graphic view (CTL03): the world point at the canvas center and the zoom, rounded and clamped.
   aliceSession.socket.emit('owner-view', ownerView({mode: 'graphic', viewport: {cx: 120.04, cy: -33.333, k: 7}}));
   await waitFor('viewport relayed', () => observer.events.some(item => item.event === 'owner-view' && item.payload.viewport));
@@ -362,8 +360,8 @@ async function run() {
   // While the admin holds control, the view goes the other way: controller-view from the
   // admin's page reaches alice's pages; never from alice, nor once control has ended.
   // The admin's floating console of the Graphic view is open: alice's pages open it too (CTL01).
-  const controllerView = {mode: 'graphic', layout: 'rows-2', panes: [null, aliceSwitch], views: ['console', 'log'], switches: true, active: aliceSwitch, floating: true,
-    geometry: {left: 0.25, top: 0.1, width: 0.5, height: 0.6}, viewport: {cx: 10, cy: 20, k: 0.5}, linkStyle: 'rectilinear'};
+  const controllerView = {mode: 'graphic', layout: 'rows-2', panes: [null, aliceSwitch], views: ['console', 'log'], switches: true, active: aliceSwitch,
+    windows: [{node: aliceSwitch, view: 'console', geometry: {left: 0.25, top: 0.1, width: 0.5, height: 0.6}}], viewport: {cx: 10, cy: 20, k: 0.5}, linkStyle: 'rectilinear'};
   aliceSession.socket.emit('controller-view', controllerView);
   observer.socket.emit('controller-view', {...controllerView, layout: 'grid-3'}); // Invalid: dropped.
   observer.socket.emit('controller-view', controllerView);

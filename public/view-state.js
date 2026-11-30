@@ -9,15 +9,15 @@
 //                                pane ('console' for an empty one)
 //    switches: boolean,          switch consoles shown
 //    active: nodeId | null,      the selected node
-//    floating: boolean,          the floating console of the Graphic view is open on the
-//                                active node whenever the Graphic view shows (kept true in the
-//                                Terminals view, so that coming back reopens it); normalized to
-//                                false when the active node is not in a pane
-//    geometry: {left, top, width, height} | null,   the floating console's window, as fractions
-//                                of the Graphic view's width and height (browsers differ in
-//                                size), left/top in [0, 1], width/height in [0.05, 1]; null
-//                                before it was first placed (default geometry). Each page turns
-//                                it into pixels and keeps the window inside its viewport.
+//    windows: [{node, view, geometry}],  the floating consoles of the Graphic view, back to front (the
+//                                last one is in front), at most MAX_WINDOWS, one per node; they are shown
+//                                whenever the Graphic view shows (kept in the Terminals view, so that coming
+//                                back shows them again) and do not depend on the panes. view: as in views.
+//                                geometry: {left, top, width, height} | null, the window as fractions of the
+//                                Graphic view's width and height (browsers differ in size), left/top in
+//                                [0, 1], width/height in [0.05, 1]; null before it was first placed (each
+//                                page then cascades it). Each page turns it into pixels and keeps the window
+//                                inside its viewport; a narrow screen shows the front one, full screen.
 //    viewport: {cx, cy, k} | null,  the pan and zoom of the Graphic view: the world point at the
 //                                center of the canvas and the zoom factor (node positions are
 //                                world coordinates, so browsers of other sizes center the same
@@ -39,7 +39,10 @@
   const MODES = ['terminals', 'graphic'];
   const PANE_VIEWS = ['console', 'console2', 'monitor', 'log'];
   const LINK_STYLES = ['curved', 'rectilinear'];
-  const KEYS = ['mode', 'layout', 'panes', 'views', 'switches', 'active', 'floating', 'geometry', 'viewport', 'linkStyle'];
+  const KEYS = ['mode', 'layout', 'panes', 'views', 'switches', 'active', 'windows', 'viewport', 'linkStyle'];
+  const WINDOW_KEYS = ['node', 'view', 'geometry'];
+  // Most floating consoles of the Graphic view: each one is a terminal and a connection.
+  const MAX_WINDOWS = 12;
   const GEOMETRY_KEYS = ['left', 'top', 'width', 'height'];
   const VIEWPORT_KEYS = ['cx', 'cy', 'k'];
   // Bounds of the Graphic view's viewport (public/graphic-view.js has the same zoom range).
@@ -68,6 +71,16 @@
     if (!GEOMETRY_KEYS.every(key => typeof raw[key] === 'number' && Number.isFinite(raw[key]))) return undefined;
     const clamp = (value, min) => Math.round(Math.max(min, Math.min(1, value)) * 10000) / 10000;
     return {left: clamp(raw.left, 0), top: clamp(raw.top, 0), width: clamp(raw.width, MIN_FRACTION), height: clamp(raw.height, MIN_FRACTION)};
+  }
+
+  // One floating console from `raw`: {node, view, geometry} with no other field, or undefined.
+  function normalizeWindow(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+    const keys = Object.keys(raw);
+    if (keys.length !== WINDOW_KEYS.length || !WINDOW_KEYS.every(key => keys.includes(key))) return undefined;
+    const geometry = normalizeGeometry(raw.geometry);
+    if (typeof raw.node !== 'string' || !raw.node || !PANE_VIEWS.includes(raw.view) || geometry === undefined) return undefined;
+    return {node: raw.node, view: raw.view, geometry};
   }
 
   // The Graphic view's viewport from `raw` (see the header): null stays null, the center rounded
@@ -122,12 +135,14 @@
   // With nodeIds null, any string is accepted as a node ID (shape check only).
   function normalizeView(raw, nodeIds = null) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const {mode, layout, panes, views, switches, active, floating, linkStyle} = raw;
-    const geometry = normalizeGeometry(raw.geometry);
+    const {mode, layout, panes, views, switches, active, linkStyle} = raw;
     const viewport = normalizeViewport(raw.viewport);
-    if (geometry === undefined || viewport === undefined) return null;
+    if (viewport === undefined) return null;
+    if (!Array.isArray(raw.windows) || raw.windows.length > MAX_WINDOWS) return null;
+    const windows = raw.windows.map(normalizeWindow);
+    if (windows.includes(undefined)) return null;
     const count = paneCount(layout);
-    if (!MODES.includes(mode) || !LINK_STYLES.includes(linkStyle) || !count || typeof switches !== 'boolean' || typeof floating !== 'boolean') return null;
+    if (!MODES.includes(mode) || !LINK_STYLES.includes(linkStyle) || !count || typeof switches !== 'boolean') return null;
     if (!Array.isArray(panes) || panes.length !== count || panes.some(id => id !== null && typeof id !== 'string')) return null;
     if (!Array.isArray(views) || views.length !== count || views.some(view => !PANE_VIEWS.includes(view))) return null;
     if (active !== null && typeof active !== 'string') return null;
@@ -139,14 +154,18 @@
     const ids = panes.map(known).map((id, index, list) => (id && list.indexOf(id) === index ? id : null));
     const activeId = known(active);
     return {mode, layout, panes: ids, views: views.map((view, index) => (ids[index] ? view : 'console')), switches, active: activeId,
-      floating: floating && !!activeId && ids.includes(activeId), geometry, viewport, linkStyle};
+      // An unknown node has no window, and a node has one window only.
+      windows: windows.filter((item, index) => known(item.node) && windows.findIndex(other => other.node === item.node) === index),
+      viewport, linkStyle};
   }
 
   // Whether two view states are equal (both valid).
   function sameView(a, b) {
     if (!a || !b) return false;
     const sameFields = fields => (x, y) => (x === null || y === null ? x === y : fields.every(key => x[key] === y[key]));
-    const compare = {geometry: sameFields(GEOMETRY_KEYS), viewport: sameFields(VIEWPORT_KEYS)};
+    const sameGeometry = sameFields(GEOMETRY_KEYS);
+    const compare = {viewport: sameFields(VIEWPORT_KEYS),
+      windows: (x, y) => x.length === y.length && x.every((item, index) => item.node === y[index].node && item.view === y[index].view && sameGeometry(item.geometry, y[index].geometry))};
     return KEYS.every(key => (key === 'panes' || key === 'views'
       ? a[key].length === b[key].length && a[key].every((item, index) => item === b[key][index])
       : compare[key] ? compare[key](a[key], b[key]) : a[key] === b[key]));
@@ -174,5 +193,5 @@
     return [...new Set(admins)].sort();
   }
 
-  return {LAYOUT_PANES, LINK_STYLES, paneCount, normalizeView, normalizeLinkStyle, linkStyleChange, normalizeGeometry, normalizeViewport, geometryPixels, geometryFraction, sameView, followsView, normalizeObservers};
+  return {LAYOUT_PANES, LINK_STYLES, MAX_WINDOWS, paneCount, normalizeView, normalizeLinkStyle, linkStyleChange, normalizeGeometry, normalizeViewport, geometryPixels, geometryFraction, sameView, followsView, normalizeObservers};
 });

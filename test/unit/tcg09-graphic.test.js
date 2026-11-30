@@ -94,26 +94,44 @@ test('empty and changing node states are represented', () => {
   assert.equal(stateOf({running: false, error: 'failed'}), 'error');
 });
 
-test('the floating console follows the view state: open and geometry captured, applied without focus, its controls view controls', () => {
+test('the floating consoles follow the view state: captured, applied without focus, their controls view controls', () => {
   const workspace = fs.readFileSync('public/workspace.js', 'utf8');
   const floating = fs.readFileSync('public/graphic-console.js', 'utf8');
   const graphic = fs.readFileSync('public/graphic-view.js', 'utf8');
   const html = fs.readFileSync('public/index.html', 'utf8');
   const css = fs.readFileSync('public/css/app.css', 'utf8');
-  assert.match(workspace, /floating: floatingConsoleOpen\(\),\s*geometry: floatingGeometry\(\)/, 'captureView reads whether it is open and where');
-  assert.match(workspace, /if \(view\.floating\) openFloatingConsole\(\{focus: false\}\); else closeFloatingConsole\(\);/, 'applyView opens or closes it after the mode');
-  assert.ok(workspace.indexOf('if (view.floating)') > workspace.indexOf('setGraphicView(view.mode'), 'applied after the mode');
-  assert.ok(workspace.indexOf('setFloatingGeometry(view.geometry)') < workspace.indexOf('setGraphicView(view.mode'), 'the geometry before the mode shows it');
-  assert.match(html, /id="floating-console-close" class="view-control"/, 'a follower cannot close it');
-  // CTL02: the Terminals view hides it without closing it, the Graphic view shows it again.
-  assert.match(graphic, /hideFloatingConsole\(\);\s*store\.graphicVisible = visible;/);
+  assert.match(workspace, /windows: floatingWindows\(\),/, 'captureView reads the open windows');
+  assert.ok(workspace.indexOf('setFloatingWindows(view.windows)') > workspace.indexOf('setGraphicView(view.mode'), 'applied after the mode');
+  assert.match(floating, /setPaneView\(item\.pane, shown, \{focus: false\}\)/);
+  for (const control of ['floating-console-close', 'floating-console-switch']) assert.match(html, new RegExp(`class="${control} view-control"`), `a follower cannot use ${control}`);
+  // CTL02: the Terminals view hides them without closing them, the Graphic view shows them again.
+  assert.match(graphic, /hideFloatingConsole\(\);\s*const leaving = store\.graphicVisible && !visible;\s*store\.graphicVisible = visible;/);
   assert.match(graphic, /if \(visible\) \{ renderGraphic\(\); showFloatingConsole\(\); \}/);
-  assert.doesNotMatch(graphic, /closeFloatingConsole/, 'changing the mode never closes it');
-  // A follower can neither move nor resize it; the driver publishes it throttled, and at the end of a move.
-  assert.match(floating, /event\.target\.closest\('button'\) \|\| viewDriven\(\)\) return;/);
-  assert.match(floating, /if \(!isShown\(\) \|\| !applied \|\| viewDriven\(\)\) return;/);
-  assert.match(css, /body\[data-view-driven="true"\] main\[data-floating="true"\] \{ resize: none; \}/);
+  assert.doesNotMatch(graphic, /closeConsoleWindow/, 'changing the mode never closes one');
+  // A follower can neither move, resize nor reorder them; the driver publishes throttled, and at the end of a move.
+  assert.match(floating, /event\.target\.closest\('button, select'\) \|\| viewDriven\(\) \|\| narrow\.matches\) return;/);
+  assert.match(floating, /if \(!isShown\(\) \|\| !item\.applied \|\| viewDriven\(\) \|\| narrow\.matches\) return;/);
+  assert.match(floating, /const raise = !viewDriven\(\) && windows\.at\(-1\) !== item;/);
+  assert.match(css, /body\[data-view-driven="true"\] \.floating-window \{ resize: none; \}/);
   assert.match(floating, /const PUBLISH_INTERVAL = 250;/);
-  assert.match(floating, /moving = null;\s*frameChanged\(\);\s*publishNow\(\);/);
-  assert.match(floating, /window\.addEventListener\('resize', \(\) => \{ if \(isShown\(\)\) applyFrame\(\); \}\);/, 'a window resize is not published');
+  assert.match(floating, /item\.moving = null;\s*frameChanged\(item\);\s*publishNow\(\);/);
+  assert.match(floating, /window\.addEventListener\('resize', \(\) => windows\.forEach\(place\)\);/, 'a window resize is not published');
+});
+
+test('GRA02: the windows have panes of their own, the Terminals view is left as it is, a console shown twice is buffered once', () => {
+  const workspace = fs.readFileSync('public/workspace.js', 'utf8');
+  const floating = fs.readFileSync('public/graphic-console.js', 'utf8');
+  const terminal = fs.readFileSync('public/terminal.js', 'utf8');
+  const css = fs.readFileSync('public/css/app.css', 'utf8');
+  assert.match(floating, /const pane = addPane\(/);
+  assert.match(floating, /removePane\(item\.pane\);/);
+  assert.match(terminal, /pane\.socket\.disconnect\(\);\s*pane\.element\.remove\(\);\s*pane\.terminal\.dispose\(\);/);
+  assert.match(floating, /windows\.length >= ViewState\.MAX_WINDOWS/);
+  assert.match(workspace, /export function selectMachine\(id\) \{\s*if \(store\.graphicVisible\) \{ selectGraphicNode\(id\); return; \}/);
+  assert.match(workspace, /const preferredId = store\.graphicVisible \? terminalSelection\(\) : wantedId;/);
+  assert.match(workspace, /const own = terminalPanes\(\);/, 'assigning the Terminals panes leaves the windows alone');
+  const socket = fs.readFileSync('public/socket.js', 'utf8');
+  assert.match(socket, /if \(keepsConsole\(pane, event\.nodeId\)\) \{\s*if \(channel === 1\) machine\.serial2/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.floating-window \{ left: 0 !important; top: 0 !important; width: 100vw !important;/);
+  assert.match(css, /\.floating-window:not\(\[data-front="true"\]\) \{ visibility: hidden; \}/);
 });

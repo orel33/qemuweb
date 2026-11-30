@@ -234,8 +234,14 @@
       </section>
   </template>
   <main id="console-workspace" data-layout="single">
-    <div id="floating-console-bar" class="floating-console-bar" hidden><span id="floating-console-title"></span><button id="floating-console-close" class="view-control" type="button" title="Close the floating console" aria-label="Close the floating console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
   </main>
+  <!-- The floating consoles of the Graphic view (public/graphic-console.js): one copy of the template per window. -->
+  <template id="floating-window-template">
+    <div class="floating-window" role="group">
+      <div class="floating-console-bar"><span class="floating-console-title"></span><select class="floating-console-switch view-control" aria-label="Show another open console" title="Show another open console"></select><button class="floating-console-close view-control" type="button" title="Close the floating console" aria-label="Close the floating console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    </div>
+  </template>
+  <div id="floating-windows" hidden><p id="floating-windows-notice" class="floating-windows-notice" role="status" hidden></p></div>
   <section id="graphic-workspace" aria-label="Graphic network overview" hidden>
     <div class="graphic-heading"><h2>Network overview</h2><p id="graphic-summary">0 hosts · 0 switches · 0 links</p>
       <div class="graphic-tools" role="group" aria-label="Edit the network">
