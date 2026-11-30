@@ -380,7 +380,6 @@
     const left = -CARD_WIDTH / 2;
     const top = -CARD_HEIGHT / 2;
     group.append(element('rect', {x: left, y: top, width: CARD_WIDTH, height: CARD_HEIGHT, rx: 12, class: 'node-card'}));
-    group.append(element('rect', {x: left, y: top, width: 6, height: CARD_HEIGHT, rx: 3, fill: iconStyle.color}));
     group.append(element('circle', {cx: left + 34, cy: top + 28, r: 17, fill: iconStyle.badgeFill}));
     const icon = NodeIcons.create(iconType);
     icon.setAttribute('x', String(left + 22));

@@ -290,7 +290,9 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 .topology-node .node-card { fill: #1d2a38; stroke: #52677e; stroke-width: 2; }
 .topology-node:hover .node-card, .topology-node:focus-visible .node-card { stroke: #9cc8ff; stroke-width: 3; }
 .topology-node.is-selected .node-card { fill: #243750; stroke: #70a8ff; stroke-width: 3; }
-.topology-node:focus-visible { outline: none; }
+/* The browser's own focus ring is a rectangle around the card's box, whatever the rounding: the card's
+   stroke shows the focus (keyboard) and the selection instead. */
+.topology-node, .topology-node:focus, .topology-node:focus-visible { outline: none; }
 .topology-node .node-name { fill: #eef6ff; font: 700 17px system-ui, sans-serif; }
 .topology-node .node-detail { fill: #b3c3d4; font: 12.5px system-ui, sans-serif; }
 .topology-node .node-status { fill: #9fc5ef; font: 700 11px system-ui, sans-serif; letter-spacing: 1px; }
