@@ -55,7 +55,7 @@ test('aligned ends make one straight segment', () => {
   const vertical = route('bottom', {x: 100, y: 0}, {x: 100, y: 300});
   assert.deepEqual(points(vertical.path), [[100, 56], [100, 244]]);
   const horizontal = route('right', {x: 0, y: 100}, {x: 500, y: 100});
-  assert.deepEqual(points(horizontal.path), [[122, 100], [378, 100]]);
+  assert.deepEqual(points(horizontal.path), [[CARD_WIDTH / 2, 100], [500 - CARD_WIDTH / 2, 100]]);
 });
 
 test('the middle run is outside both cards, at a stub from them, when the cards are close', () => {

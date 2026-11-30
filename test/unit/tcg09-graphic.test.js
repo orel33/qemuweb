@@ -141,7 +141,7 @@ test('GRA02: the windows have panes of their own, the Terminals view is left as 
 test('a host card has Play/Stop, Console, Settings, Add interface and Plug buttons, which neither drag the card nor open its details', () => {
   const draw = fs.readFileSync('public/topology-graphic.js', 'utf8');
   const view = fs.readFileSync('public/graphic-view.js', 'utf8');
-  assert.deepEqual([...draw.matchAll(/\{name: '(\w+)', label: '[^']+', kind: '([\w-]+)'/g)].map(match => [match[1], match[2]]),
+  assert.deepEqual([...draw.matchAll(/\{name: '([\w-]+)', label: '[^']+', kind: '([\w-]+)'/g)].map(match => [match[1], match[2]]),
     [['power', 'write-action'], ['console', 'view-control'], ['settings', 'write-action'], ['add-nic', 'write-action'], ['plug', 'write-action']]);
   assert.match(draw, /const power = machine\.running \? \{label: 'Stop', symbol: 'pane-stop-icon', state: 'stop'\}/);
   assert.match(view, /if \(button\.dataset\.state === 'stop'\) stopActiveMachine\(\);\s*else startActiveMachine\(\);/);
