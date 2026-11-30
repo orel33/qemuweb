@@ -782,12 +782,10 @@ personal runner and any guest access exist only for trusted users.
   probably not: measure and say), set `guestAgent:vbox` true only where the VDI really has them, and a **measurement under VirtualBox**
   on a machine free of KVM guests (user authorisation, throwaway copy of the VDI, exact-path cleanup, never `--delete`
   outside the node's own directory). Same trust rules as GAG01 (guest data untrusted, strict validation, caps, informative only).
-- [ ] **GRA02** (L) Several floating consoles: up to 4 overlapping windows, cascaded, a click brings one to the front,
-  each movable, resizable and closable, built on the 4 existing panes (today only one floating window exists: the
-  selected node's pane, `public/graphic-console.js`; a double click on another node reuses it). To decide: the maximum
-  number of windows; observer and Follow behaviour (disabled under Follow, as today); whether the geometry is kept
-  until a reload or saved; whether the windows stay independent of the per-user Terminals layout. An alternative is a
-  docked panel under the graph.
+- [x] **GRA02** (L) Delivered: several floating consoles in the Graphic view, up to 12, one per node, cascaded, a click
+  brings one to the front, each moved, resized and closed on its own. They have panes of their own, so the Terminals
+  view is left as it is. Their order, geometry and view are part of the view state (`windows`): Follow and control show
+  them, and a reload restores them. A narrow screen shows the front one full screen, with a list of the open ones.
 - [ ] **GRA04** (M) Connecting nodes by dragging, in the Graphic view. Today the **Connect** tool needs two clicks in a
   fixed order (a host, then a switch, or the reverse; `public/graphic-edit.js`), and a link is removed from a popover.
   Wanted: a **socket (plug) symbol on every node**; press it on the source node and **drag onto the target node** to make
@@ -823,7 +821,7 @@ personal runner and any guest access exist only for trusted users.
 
 **Done when**
 
-- [ ] Several floating consoles show at once and are driven by mouse and keyboard.
+- [x] Several floating consoles show at once and are driven by mouse and keyboard.
 - [ ] A user never creates a session by hand; one action resets it; the toolbar groups Session, Nodes and View
   actions; Edit and Run modes enable different controls.
 - [ ] The Admin page shows one section at a time in tabs, keeps the tab in the URL and polls only the visible one.
