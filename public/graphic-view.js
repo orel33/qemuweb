@@ -17,7 +17,8 @@ import {canWrite, viewDriver} from './observe.js';
 import {emitOnSession} from './socket.js';
 import {onCapturesChanged, recordingOf} from './captures.js';
 import {focusConsoleWindow, frontWindowNode, hideFloatingConsole, openFloatingConsole, refreshFloatingConsole, showFloatingConsole} from './graphic-console.js';
-import {cancelEditMode, handleEditClick, refreshEditTools} from './graphic-edit.js';
+import {addInterface, cancelEditMode, handleEditClick, refreshEditTools, startConnectFrom} from './graphic-edit.js';
+import {openHostSettings} from './host-settings.js';
 
 const graphicWorkspace = document.getElementById('graphic-workspace');
 export const graphicCanvas = document.getElementById('graphic-canvas');
@@ -324,8 +325,23 @@ function finishDrag(event) {
   }
 }
 
+// A button of a host card (topology-graphic.js): it acts on that host, which gets selected.
+function runNodeAction(button) {
+  if (button.dataset.blocked) return;
+  const id = button.closest('.topology-node').dataset.nodeId;
+  const {action} = button.dataset;
+  hideTooltip();
+  cancelEditMode();
+  if (!selectNode(id)) return;
+  if (action === 'console') openFloatingConsole(id);
+  else if (action === 'settings') openHostSettings();
+  else if (action === 'add-nic') addInterface(id);
+  else if (action === 'plug') startConnectFrom(id);
+}
+
 function startDrag(event) {
-  if (event.button !== 0 || event.target.closest('.graphic-tooltip, .graphic-popover')) return;
+  // A button of a card is clicked: it neither drags its node nor pans.
+  if (event.button !== 0 || event.target.closest('.graphic-tooltip, .graphic-popover, .node-action')) return;
   const nodeElement = event.target.closest('.topology-node');
   const linkElement = event.target.closest('.topology-link');
   // No text selection and no native drag while the pointer works the canvas; the focus the
@@ -433,9 +449,14 @@ export function initGraphicView() {
   graphicCanvas.addEventListener('pointermove', event => {
     if (drag) { if (event.pointerId === drag.pointerId) moveDrag(event); return; }
     const node = findNode(event.target.closest?.('.topology-node')?.dataset.nodeId);
-    if (node && event.pointerType !== 'touch') showTooltip(node, event); else hideTooltip();
+    // Over a button, its own hint shows instead of the details of the node.
+    if (node && event.pointerType !== 'touch' && !event.target.closest('.node-action')) showTooltip(node, event); else hideTooltip();
   });
   graphicCanvas.addEventListener('pointerleave', hideTooltip);
+  graphicCanvas.addEventListener('click', event => {
+    const button = event.target.closest?.('.node-action');
+    if (button) runNodeAction(button);
+  });
   graphicCanvas.addEventListener('pointerup', finishDrag);
   graphicCanvas.addEventListener('pointercancel', finishDrag);
   // No text selection in the canvas, whatever starts it (drag, double click, select all).
@@ -449,6 +470,12 @@ export function initGraphicView() {
     zoomAt(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015)), point.x, point.y);
   }, {passive: false});
   graphicCanvas.addEventListener('keydown', event => {
+    const button = event.target.closest?.('.node-action');
+    if (button && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      runNodeAction(button);
+      return;
+    }
     const nodeElement = event.target.closest?.('.topology-node');
     if (nodeElement && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();

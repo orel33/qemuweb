@@ -400,7 +400,7 @@ naming scheme and the console font).
 
 The **Graphic** button (bottom right) shows the network as a diagram; **Terminals** goes
 back. Each card shows the node name, its system, its state, and for a host its memory,
-vCPUs and how many interfaces are linked (for a switch, how many ports are in use). Hovering a
+CPUs and how many interfaces are linked (for a switch, how many ports are in use). Hovering a
 card lists everything, including each interface's switch and port.
 
 **Addresses.** For a running host, the address the guest reports with its prefix (for example
@@ -442,6 +442,11 @@ drawn for a host without an address or whose agent has not started yet (the firs
   replaces it.
 - **Select**: a click selects a node (highlighted; the toolbar actions apply to it). Selecting in the Graphic view
   does not change the Terminals view, which keeps its layout, page and selection.
+- **Buttons of a host card**, at its top right: **Console** opens its console window; **Settings** opens Host
+  Settings; **Add interface** gives the host one more network card, not connected (up to 4; a running host needs a
+  restart for it, now or later); **Plug** starts **Connect** from this host (choose the interface, then click a switch; greyed out
+  without a switch). An observer without control cannot use Settings, Add interface and Plug. A long host name is shortened on
+  the card to leave them room (it is whole in the hover details).
 - **Consoles**: a double click (or Enter on a focused card) opens the node's console in a floating window over the
   graph, just above the node (below it when there is no room above). Open one for each node you need, **up to 12**; a double click on a node whose console is open brings it
   to the front, as does a click in its window (the front one has a blue border and its node is selected). Each

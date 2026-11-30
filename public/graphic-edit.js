@@ -137,6 +137,22 @@ function afterPick() {
   } else refreshEditTools();
 }
 
+// The new interface button of a host card: one more card, not connected. A running host needs a
+// restart for it, offered like in Host Settings.
+export function addInterface(hostId) {
+  const host = machines.get(hostId);
+  if (host) return setInterface(hostId, (host.interfaces || []).length, null);
+}
+
+// The plug button of a host card: the Connect tool with that host already clicked (its interface is
+// asked first, then the switch is clicked).
+export function startConnectFrom(hostId) {
+  cancelEditMode();
+  setMode('connect');
+  handleEditClick({nodeId: hostId});
+  refreshEditTools();
+}
+
 // Called by the Graphic view for a click on a node (`nodeId`) or on the background (`point`, in
 // world coordinates). Returns true when an editing mode used the click.
 export function handleEditClick({nodeId, point}) {

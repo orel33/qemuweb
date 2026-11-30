@@ -293,6 +293,17 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 /* The browser's own focus ring is a rectangle around the card's box, whatever the rounding: the card's
    stroke shows the focus (keyboard) and the selection instead. */
 .topology-node, .topology-node:focus, .topology-node:focus-visible { outline: none; }
+/* The buttons at the top right of a host card. */
+.node-action { cursor: pointer; outline: none; }
+.node-action rect { fill: #223246; stroke: #52677e; stroke-width: 1; }
+.node-action:hover rect, .node-action:focus-visible rect { fill: #304256; stroke: #9cc8ff; stroke-width: 1.5; }
+.node-action-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.node-action[data-action="console"] { color: #9fc5ef; }
+.node-action[data-action="settings"] { color: #ffd17c; }
+.node-action[data-action="add-nic"] { color: #7ae4a3; }
+.node-action[data-action="plug"] { color: #c5c343; }
+.node-action[data-blocked="true"], .node-action[aria-disabled="true"], body[data-write-blocked="true"] .node-action.write-action { opacity: .4; cursor: default; }
+.topology-svg[data-zoom="far"] .node-actions { display: none; }
 .topology-node .node-name { fill: #eef6ff; font: 700 17px system-ui, sans-serif; }
 .topology-node .node-detail { fill: #b3c3d4; font: 12.5px system-ui, sans-serif; }
 .topology-node .node-status { fill: #9fc5ef; font: 700 11px system-ui, sans-serif; letter-spacing: 1px; }

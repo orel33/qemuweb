@@ -9,12 +9,24 @@
   else root.TopologyGraphic = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (NodeIcons) {
   const SVG = 'http://www.w3.org/2000/svg';
-  const CARD_WIDTH = 244;
+  const CARD_WIDTH = 272;
   const CARD_HEIGHT = 112;
   const GAP_X = 56;
   const ROW_GAP = 120;
   const MAX_PER_ROW = 6;
   const SHELF_WIDTH = 2600;
+  // The buttons at the top right of a host card, left to right; graphic-view.js runs them. `kind` is the
+  // class that disables them (view-control: opens a window; write-action: changes the host).
+  const ACTION_SIZE = 22;
+  const ACTION_GAP = 3;
+  const MAX_INTERFACES = 4;
+  const HOST_ACTIONS = [
+    {name: 'console', label: 'Open the console', kind: 'view-control', paths: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'm7 10 3 2.5L7 15', 'M13 15h4']},
+    {name: 'settings', label: 'Host Settings', kind: 'write-action', symbol: 'pane-settings-icon'},
+    // A network port and a plus sign.
+    {name: 'add-nic', label: 'Add a network interface', kind: 'write-action', paths: ['M12 20H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3h2a1 1 0 0 1 1 1v2', 'M7 12v2', 'M11 12v2', 'M18 15v7', 'M14.5 18.5h7']},
+    {name: 'plug', label: 'Connect to a switch', kind: 'write-action', paths: ['M12 22v-5', 'M9 8V2', 'M15 8V2', 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z']}
+  ];
 
   function stateOf(machine) {
     if (machine.error) return 'error';
@@ -349,7 +361,7 @@
     const byId = id => graph.nodes.find(item => item.id === id)?.machine;
     const specs = [];
     if (node.specs?.memory) specs.push(memoryText(node.specs.memory));
-    if (node.specs?.cpus) specs.push(`${node.specs.cpus} vCPU`);
+    if (node.specs?.cpus) specs.push(`${node.specs.cpus} CPU${node.specs.cpus > 1 ? 's' : ''}`);
     const interfaces = isSwitch
       ? mine.map(link => `port ${link.port ?? '?'}: ${byId(link.hostId)?.hostname} eth${link.nicIndex}`)
       : (machine.interfaces || []).map((switchId, index) => {
@@ -386,7 +398,9 @@
     icon.setAttribute('y', String(top + 16));
     icon.setAttribute('aria-hidden', 'true');
     group.append(icon);
-    group.append(element('text', {x: left + 60, y: top + 34, class: 'node-name'}, short(machine.hostname, 18)));
+    // A host's name leaves room for its buttons (the whole name is in the hover details).
+    group.append(element('text', {x: left + 60, y: top + 34, class: 'node-name'}, short(machine.hostname, isSwitch ? 18 : 10)));
+    if (!isSwitch) group.append(hostActions(machine, graph, -left - 8, top + 10));
     const detail = (y, text, extra = {}) => group.append(element('text', {x: left + 20, y: top + y, class: 'node-detail', ...extra}, text));
     detail(58, short(info.kind, 34));
     detail(76, info.resources);
@@ -395,9 +409,32 @@
     if (info.links) group.append(element('text', {x: -left - 14, y: top + 98, class: 'node-detail', 'text-anchor': 'end'}, info.links));
     if (recording?.node(node.id)) {
       group.classList.add('is-recording');
-      group.append(recordingMark(-left - 22, top + 18));
+      group.append(recordingMark(-left - 22, top + (isSwitch ? 18 : 48)));
     }
     return group;
+  }
+
+  function hostActions(machine, graph, right, y) {
+    const actions = element('g', {class: 'node-actions'});
+    HOST_ACTIONS.forEach((action, index) => {
+      const x = right - (HOST_ACTIONS.length - index) * (ACTION_SIZE + ACTION_GAP) + ACTION_GAP;
+      // Why the button does nothing now, or ''.
+      const reason = action.name === 'plug' && !graph.switches ? 'Add a switch first'
+        : action.name === 'add-nic' && (machine.interfaces?.length || 0) >= MAX_INTERFACES ? `A host has at most ${MAX_INTERFACES} interfaces`
+          : action.name === 'add-nic' && machine.busy ? 'Wait for the current action to finish' : '';
+      const label = reason || action.label;
+      const button = element('g', {class: `node-action ${action.kind}`, transform: `translate(${x}, ${y})`, tabindex: '0', role: 'button',
+        'aria-label': `${label}: ${machine.hostname}`});
+      button.dataset.action = action.name;
+      if (reason) button.dataset.blocked = 'true';
+      button.append(element('title', {}, label), element('rect', {width: ACTION_SIZE, height: ACTION_SIZE, rx: 5}));
+      const icon = element('svg', {x: 3.5, y: 3.5, width: 15, height: 15, viewBox: '0 0 24 24', class: 'node-action-icon', 'aria-hidden': 'true'});
+      if (action.symbol) icon.append(element('use', {href: `#${action.symbol}`}));
+      else for (const d of action.paths) icon.append(element('path', {d}));
+      button.append(icon);
+      actions.append(button);
+    });
+    return actions;
   }
 
   // The "recording" sign: a red dot (it pulses unless the user asks for less motion) and REC.
