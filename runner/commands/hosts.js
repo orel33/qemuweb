@@ -36,7 +36,9 @@ const commands = {
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 64 || /[\x00-\x1f\x7f]/.test(name))) throw new Error('Invalid host name (1 to 64 characters).');
     const hostname = name === undefined ? allocateName('h') : name.trim();
     if ([...session.nodes.values()].some(other => other.hostname === hostname)) throw new Error('Host name already exists.');
-    const networkInterfaces = assignNetworkInterfaces({id}, validateNetworkInterfaces(interfaces, engine, false));
+    // Without a list, the host gets the number of cards its system plans (config.json, nics), unplugged.
+    const cards = interfaces === undefined ? Array(image.nics).fill(null) : interfaces;
+    const networkInterfaces = assignNetworkInterfaces({id}, validateNetworkInterfaces(cards, engine, false));
     const launchSettings = launchSettingsFor(image.id, settings || {});
     const validatedMedia = guestMedia === undefined ? {script: defaultStartupScript(networkInterfaces), resources: []} : validateBootFiles(guestMedia);
     if (startupDiskEnabled !== undefined && typeof startupDiskEnabled !== 'boolean') throw new Error('Invalid startup disk option.');
@@ -94,7 +96,11 @@ const commands = {
     const oldSwitches = node.networkInterfaces.map(nic => nic.switchId);
     const interfaces = JSON.stringify(body.interfaces) === JSON.stringify(oldSwitches)
       ? node.networkInterfaces : assignNetworkInterfaces(node, switches);
-    if (body.startupDiskEnabled) validateStartupTemplate(script, interfaces, true);
+    // Cables of a running host move at once and start.sh is only read at the next start: unplugging a
+    // card it refers to (@SWPORT<n>@) is allowed then.
+    const hotCables = !!node.machine && !!node.engine?.startsWith('qemu') && !!node.activeConfig &&
+      interfaces.length === node.activeConfig.networkInterfaces.length;
+    if (body.startupDiskEnabled) validateStartupTemplate(script, interfaces, !hotCables);
     const previousName = node.hostname;
     const previousMedia = readStartupFiles(startupDirectory(node));
     const nextMedia = validateBootFiles({script, resources: media.resources});
@@ -120,8 +126,15 @@ const commands = {
     node.guestIsoAttached = body.startupDiskEnabled;
     if (mediaChanged || name !== previousName) node.guestIsoOutdated = !!node.guestIso;
     if (name !== previousName) emit('node-renamed', {nodeId: node.id, name});
-    emit('nodes-changed', {nodeId: node.id, running: !!node.machine, hasLaunched: node.everStarted, pendingRestart: pendingRestart(node), serialPorts: serialPortsOf(node), message: stateMessage(node)});
-    return hostConfigurationResponse(node);
+    const answer = extra => {
+      emit('nodes-changed', {nodeId: node.id, running: !!node.machine, hasLaunched: node.everStarted, pendingRestart: pendingRestart(node), serialPorts: serialPortsOf(node), message: stateMessage(node)});
+      return {...hostConfigurationResponse(node), ...extra};
+    };
+    // The settings are saved either way: a cable that cannot move stays pending and is reported.
+    if (runner.nicWiring?.changed(node)) {
+      return runner.nicWiring.apply(node).then(() => answer(), error => answer({networkError: error.message}));
+    }
+    return answer();
   },
 
   'host.guestMedia': ({runner}, {nodeId}) => {

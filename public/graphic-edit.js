@@ -6,7 +6,7 @@ import {machines} from './state.js';
 import {jsonRequest, nodeUrl, requestJson} from './api.js';
 import {canWrite} from './observe.js';
 import {openCaptureDialog} from './capture-dialog.js';
-import {chooseRestartTiming, scheduleSessionSync} from './nodes.js';
+import {chooseRestartTiming, hotCables, scheduleSessionSync} from './nodes.js';
 import {renderTabs, showStatusError} from './workspace.js';
 import {graphicCanvas, graphicGraph, renderGraphic, screenPoint, selectedGraphicLink, selectGraphicLink, setGraphicPosition} from './graphic-view.js';
 
@@ -86,7 +86,8 @@ function buildPopover(title, items) {
 }
 
 // Sets interface `nic` of a host to a switch (null: not connected), through the host
-// configuration route; a running host needs a restart, offered like in Host Settings.
+// configuration route. A running QEMU host moves the cable at once; a new card (or a VirtualBox
+// host) needs a restart, offered like in Host Settings.
 async function setInterface(hostId, nic, switchId) {
   try {
     const data = await requestJson(nodeUrl(hostId, 'config'), {cache: 'no-store'}, 'Cannot load host configuration.');
@@ -94,7 +95,7 @@ async function setInterface(hostId, nic, switchId) {
     if (nic > interfaces.length || nic >= MAX_INTERFACES) throw new Error('A host has at most four interfaces.');
     interfaces[nic] = switchId;
     let restartNow = false;
-    if (data.running) {
+    if (data.running && !hotCables(data.engine, data.interfaces, interfaces)) {
       const choice = await chooseRestartTiming();
       if (choice === 'cancel') return;
       restartNow = choice === 'now';
@@ -107,6 +108,7 @@ async function setInterface(hostId, nic, switchId) {
         networkInterfaces: saved.networkInterfaces, guestMedia: saved.guestMedia, startupDiskEnabled: saved.startupDiskEnabled, pendingRestart: saved.pendingRestart});
     }
     renderTabs();
+    if (saved.networkError) showStatusError(`Settings saved, but the cable could not be changed: ${saved.networkError}`);
     if (restartNow) {
       const result = await requestJson(`${nodeUrl(hostId)}/reboot`, {method: 'POST'}, 'Restart failed');
       if (machine && result) machine.pendingRestart = false;

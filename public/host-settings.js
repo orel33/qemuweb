@@ -2,7 +2,7 @@
 import {generalSettings, machines, store} from './state.js';
 import {jsonRequest, launchOptionsUrl, nodeUrl, requestJson} from './api.js';
 import {activeMachine, renderTabs, selectMachine, showStatusError, updateControls} from './workspace.js';
-import {addHost, chooseRestartTiming, newNodeId, nextMachineName, scheduleSessionSync, startActiveMachine} from './nodes.js';
+import {addHost, chooseRestartTiming, hotCables, newNodeId, nextMachineName, scheduleSessionSync, spareInterfaces, startActiveMachine} from './nodes.js';
 import {engineSelect} from './node-dialogs.js';
 import {clearStartupTemplateError, defaultStartScript, renderGuestMedia, renderStartupTemplateValues, showStartupTemplateError, validateStartScriptDraft} from './startup-media.js';
 import {renderGraphic} from './graphic-view.js';
@@ -226,6 +226,8 @@ export async function renderQemuOptions() {
     }
     addSettingSelectRow(settingsFixed, 'System', store.images.map(image => [image.id, image.label]), machine.imageId, !creating || identityLocked, value => {
       if (creating) {
+        // Cards the user has not touched follow the number the new system plans.
+        if (JSON.stringify(machine.interfaces) === JSON.stringify(spareInterfaces(machine.imageId))) machine.interfaces = spareInterfaces(value);
         machine.imageId = value;
         machine.settings = null;
         machine.settingsLoaded = false;
@@ -310,7 +312,7 @@ export async function openHostSettingsCreate() {
   const imageId = current?.kind === 'host' ? current.imageId : store.images[0]?.id;
   const image = store.images.find(item => item.id === imageId);
   const hostname = nextMachineName('host');
-  const interfaces = [null];
+  const interfaces = spareInterfaces(imageId);
   hostSettingsDraft = {
     id: newNodeId('host'),
     isNew: true, kind: 'host', hostname, imageId,
@@ -417,7 +419,10 @@ export function initHostSettings() {
     }
     const name = settingsFixed.querySelector('input')?.value.trim();
     if (!name) return;
-    try { validateStartScriptDraft(draft); }
+    // Cables of a running host move at once, and start.sh is only read at the next start.
+    const savedInterfaces = draft.isNew ? null : JSON.parse(draft.initialRestartConfig).interfaces;
+    const hot = !draft.isNew && draft.running && hotCables(draft.engine, savedInterfaces, draft.interfaces);
+    try { validateStartScriptDraft(draft, {requireConnectedPorts: !hot}); }
     catch (error) {
       selectSettingsTab('startup');
       showStartupTemplateError(error.message);
@@ -428,7 +433,8 @@ export function initHostSettings() {
     const payload = draft.isNew ? null : {name, systemId: draft.imageId, engine: draft.engine, settings: getMachineSettings(draft),
       interfaces: [...draft.interfaces], guestMedia: draft.guestMedia,
       startupDiskEnabled: draft.startupDiskEnabled};
-    const restartConfigChanged = payload && JSON.stringify({settings: payload.settings, interfaces: payload.interfaces,
+    // New switches alone need no restart.
+    const restartConfigChanged = payload && JSON.stringify({settings: payload.settings, interfaces: hot ? savedInterfaces : payload.interfaces,
       guestMedia: payload.guestMedia, startupDiskEnabled: payload.startupDiskEnabled}) !== draft.initialRestartConfig;
     if (draft.running && restartConfigChanged) {
       const choice = await chooseRestartTiming();
@@ -468,6 +474,7 @@ export function initHostSettings() {
         dialogClosed = true;
         renderTabs();
         renderGraphic();
+        if (data.networkError) showStatusError(`Settings saved, but a cable could not be changed: ${data.networkError}`);
         if (restartNow) {
           const endpoint = `${nodeUrl(draft.id)}/${data.running ? 'reboot' : 'start'}`;
           const body = data.running ? undefined : JSON.stringify({engine: draft.engine, imageId: draft.imageId});

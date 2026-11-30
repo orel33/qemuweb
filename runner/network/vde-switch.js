@@ -82,6 +82,8 @@ function createVdeSwitch(ctx) {
         }
         node.everStarted = true;
         publishState(node);
+        // Running hosts wired to this switch get their cable back.
+        await ctx.nicWiring?.switchStarted(node);
         return;
       }
       if (!node.machine) break;

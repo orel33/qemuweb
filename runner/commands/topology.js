@@ -43,9 +43,13 @@ const commands = {
       }
       for (const host of topology.hosts) {
         const id = newEntityId('host', session.nodes);
-        const interfaces = assignNetworkInterfaces({id}, validateNetworkInterfaces(host.switches.map(name => switchIds.get(name)), engine, false));
+        const image = imageById(host.system);
+        // The links of the file, then unplugged spare cards up to the number the system plans.
+        const cards = host.switches.map(name => switchIds.get(name));
+        while (cards.length < image.nics) cards.push(null);
+        const interfaces = assignNetworkInterfaces({id}, validateNetworkInterfaces(cards, engine, false));
         const node = getNode(id, true, 'host'); created.push(id);
-        setNodeHostname(node, host.name); node.selectedImage = imageById(host.system); node.engine = engine;
+        setNodeHostname(node, host.name); node.selectedImage = image; node.engine = engine;
         node.networkInterfaces = interfaces; node.launchSettings = launchSettingsFor(host.system);
         node.guestIsoAttached = node.selectedImage.startupDiskEnabled;
         writeStartupScript(startupDirectory(node), defaultStartupScript(interfaces));
@@ -88,7 +92,8 @@ const commands = {
     const switches = all.filter(node => node.kind === 'switch').map(node => ({name: node.hostname}));
     const hosts = all.filter(node => node.kind === 'host').map(node => ({
       name: node.hostname, system: node.selectedImage?.id,
-      switches: node.networkInterfaces.map(nic => {
+      // Unplugged cards at the end are spares and are left out; one between two links cannot be written.
+      switches: node.networkInterfaces.slice(0, node.networkInterfaces.findLastIndex(nic => nic.switchId) + 1).map(nic => {
         const sw = nic.switchId && session.nodes.get(nic.switchId);
         if (!sw || sw.kind !== 'switch') throw new Error(`Host ${node.hostname} has a disconnected interface; .topo cannot represent it.`);
         return sw.hostname;

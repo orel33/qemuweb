@@ -28,6 +28,8 @@ Available tests:
   check-network-debian13-cloud   Two Debian Cloud hosts on one VDE switch: eth0, hostname, ping, tcpdump
   check-network-alpine           Two Alpine hosts on one VDE switch: eth0, hostname, ping, tcpdump
   check-network-openwrt          Two OpenWrt hosts on one VDE switch: eth0, hostname, ping, tcpdump
+  check-hot-cables-alpine        Hot cables, Alpine (virtio): unplug and move a card between two VDE switches while running, capture, switch killed and restarted
+  check-hot-cables-debian13-legacy  Hot cables, Debian Legacy (e1000): the same scenario
 
 Use --list or --help to show this list. Nothing runs without a test name.
 See test/tests.md for the purpose and prerequisites of each test.
@@ -63,5 +65,7 @@ case "${1:-}" in
   check-network-debian13-cloud) run_test 'Two Debian Cloud hosts on one VDE switch: eth0, hostname, ping, tcpdump' npm run test:check-network-debian13-cloud ;;
   check-network-alpine) run_test 'Two Alpine hosts on one VDE switch: eth0, hostname, ping, tcpdump' npm run test:check-network-alpine ;;
   check-network-openwrt) run_test 'Two OpenWrt hosts on one VDE switch: eth0, hostname, ping, tcpdump' npm run test:check-network-openwrt ;;
+  check-hot-cables-alpine) run_test 'Hot cables, Alpine (virtio): unplug and move a card between two VDE switches while running, capture, switch killed and restarted' npm run test:check-hot-cables-alpine ;;
+  check-hot-cables-debian13-legacy) run_test 'Hot cables, Debian Legacy (e1000): the same scenario' npm run test:check-hot-cables-debian13-legacy ;;
   *) printf 'Unknown test: %s\n' "$1" >&2; usage >&2; exit 2 ;;
 esac

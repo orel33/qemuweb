@@ -85,7 +85,7 @@ export function defaultStartScript(interfaces) {
   return '#!/bin/sh\nhostname @HOSTNAME@\n' +
     (interfaces.length ? 'ifconfig @IFNAME0@ 192.168.0.@SWPORT0@ netmask 255.255.255.0 up\n' : '');
 }
-export function validateStartScriptDraft(machine) {
+export function validateStartScriptDraft(machine, {requireConnectedPorts = true} = {}) {
   if (!machine.startupDiskEnabled) return;
   const script = machine.guestMedia?.script || '';
   const interfaces = machine.interfaces || [];
@@ -96,7 +96,7 @@ export function validateStartScriptDraft(machine) {
     if (!match) { unresolved.add(token); return ''; }
     const index = Number(match[2]);
     if (index >= interfaces.length) { unresolved.add(token); return ''; }
-    if (match[1] === 'SWPORT' && !interfaces[index]) {
+    if (match[1] === 'SWPORT' && requireConnectedPorts && !interfaces[index]) {
       unresolved.add(token);
     }
     return '';

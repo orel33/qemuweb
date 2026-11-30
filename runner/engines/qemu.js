@@ -29,17 +29,14 @@ function createQemu(ctx) {
     // QEMU PC boot notation: c = first hard disk.
     const args = [...common, '-drive', `file=${overlay},if=${settings.diskInterface},format=qcow2,media=disk`, '-boot', `order=${settings.bootDisk}`];
     if (node.guestIsoAttached && node.guestIso) args.push('-drive', `file=${node.guestIso},if=ide,index=2,media=cdrom,readonly=on,format=raw`);
-    // The profile's -nic none disables QEMU's implicit user-network NIC.
+    // The profile's -nic none disables QEMU's implicit user-network NIC. Each card is alone on its own
+    // QEMU hub; the cable to a VDE switch is added through the monitor (runner/network/nic-wiring.js),
+    // so QEMU starts paused (-S) until every cable is set.
     for (const [index, nic] of node.networkInterfaces.entries()) {
-      if (nic.switchId === null) {
-        args.push('-device', `${settings.networkModel},mac=${nic.mac}`);
-        continue;
-      }
-      const sw = ctx.session.nodes.get(nic.switchId);
-      const id = `lan${index}`;
-      args.push('-netdev', `vde,id=${id},sock=${sw.socketDir},port=${nic.port}`,
-        '-device', `${settings.networkModel},netdev=${id},mac=${nic.mac}`);
+      args.push('-netdev', `hubport,id=lan${index},hubid=${index}`,
+        '-device', `${settings.networkModel},id=nic${index},netdev=lan${index},mac=${nic.mac}`);
     }
+    if (node.networkInterfaces.length) args.push('-S');
     return args;
   }
 
@@ -83,8 +80,9 @@ function createQemu(ctx) {
       if (node.machine === child) { node.machine = null; node.activeConfig = null; ctx.guestAgent.unwatch(node); }
       ctx.capture.hostStopped(node, child);
       if (node.stopping || node.action === 'reboot' || node.action === 'reset' || node.action === 'destroy') return;
-      publishState(node, `QEMU stopped (${code})`);
+      publishState(node, node.wiringError || `QEMU stopped (${code})`);
     });
+    if (node.networkInterfaces.length) ctx.nicWiring.boot(node);
   }
 
   return {qemuArgs, qemuAcceleration, spawnQemu};

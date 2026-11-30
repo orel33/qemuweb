@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "systems": {
     "default": {
       "type": "linux",
@@ -20,6 +20,7 @@
       "diskInterface:qemu": "virtio",
       "diskInterface:vbox": "sata",
       "networkModel": "virtio",
+      "nics": 1,
       "guestAgent:qemu": false,
       "guestAgent:vbox": false,
       "image": null

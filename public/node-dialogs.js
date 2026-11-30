@@ -2,7 +2,7 @@
 import {generalSettings, machines, store} from './state.js';
 import {nodeUrl, requestJson} from './api.js';
 import {activeMachine, cloneButton, updateControls} from './workspace.js';
-import {addHost, addSwitch, nextMachineName, startActiveMachine} from './nodes.js';
+import {addHost, addSwitch, nextMachineName, spareInterfaces, startActiveMachine} from './nodes.js';
 import {openHostSettingsCreate, renderNicControls} from './host-settings.js';
 
 let createKind = null;
@@ -48,7 +48,7 @@ function openCreateDialog(kind) {
   const current = activeMachine();
   imageSelect.value = host && current?.kind === 'host' ? current.imageId : (store.images[0]?.id || '');
   engineSelect.value = generalSettings.engine;
-  createDraft = host ? {engine: generalSettings.engine, interfaces: [null], hasLaunched: false, busy: false} : null;
+  createDraft = host ? {engine: generalSettings.engine, imageId: imageSelect.value, interfaces: spareInterfaces(imageSelect.value), hasLaunched: false, busy: false} : null;
   createNetwork.hidden = !host;
   if (host) renderCreateNicControls();
   createAutostart.checked = true;
@@ -99,7 +99,7 @@ export function initNodeDialogs() {
         await addSwitch({name: cloneName.value.trim(), autostart});
       } else {
         const interfaces = cloneNetworkRow.hidden || !cloneNetwork.checked
-          ? [null] : [...source.interfaces];
+          ? spareInterfaces(source.imageId) : [...source.interfaces];
         const config = await requestJson(nodeUrl(source.id, 'config'), {cache: 'no-store'}, 'Cannot copy host configuration.');
         await addHost({name: cloneName.value.trim(), imageId: source.imageId, engine: generalSettings.engine,
           interfaces, settings: config.settings, guestMedia: config.guestMedia, startupDiskEnabled: config.startupDiskEnabled});
@@ -140,6 +140,13 @@ export function initNodeDialogs() {
       document.getElementById('cancel-create').disabled = false;
     }
     if (startHost) await startActiveMachine();
+  });
+  // Cards the user has not touched follow the number the chosen system plans.
+  imageSelect.addEventListener('change', () => {
+    if (!createDraft) return;
+    if (JSON.stringify(createDraft.interfaces) === JSON.stringify(spareInterfaces(createDraft.imageId))) createDraft.interfaces = spareInterfaces(imageSelect.value);
+    createDraft.imageId = imageSelect.value;
+    renderCreateNicControls();
   });
   createAddNic.addEventListener('click', () => {
     if (!createDraft || createDraft.interfaces.length >= 4) return;

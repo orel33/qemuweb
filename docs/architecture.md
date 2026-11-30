@@ -529,6 +529,33 @@ Checked on the QEMU of `.env.local` before writing the code:
   `device_add` fails with `Bus 'pcie.0' does not support hotplugging`, and a `pcie-root-port` cannot
   be added at runtime either: hot-adding NICs needs free root ports declared at boot.
 
+## Network cables (hubport)
+
+The cards of a QEMU host are fixed at launch; their cables move while it runs. Each card `nic<N>` is bound to the
+netdev `lan<N>`, a `hubport` alone on the QEMU hub `N`:
+
+```
+card nic<N> == lan<N> (hubport) == hub N == link<N> (hubport) == net<N> (vde) == VDE switch
+               on the command line          added and removed through the monitor
+```
+
+- **Plug:** `netdev_add vde,id=net<N>,sock=...,port=...`, `netdev_add hubport,id=link<N>,hubid=<N>,netdev=net<N>`,
+  `set_link nic<N> on`.
+- **Unplug:** `set_link nic<N> off`, `netdev_del link<N>`, `netdev_del net<N>`.
+- **Boot:** QEMU starts paused (`-S`); `runner/network/nic-wiring.js` plugs or cuts every card, then sends `cont`.
+  If that fails the process is killed. The "Full launch commands" therefore give a paused, unplugged machine.
+- **Link first.** A virtio card that sends while its hub has no other port stops transmitting for good (the frame
+  waits in QEMU's queue): the link is cut before the guest runs and before ports are removed.
+- **One binding per netdev.** Binding a netdev that already has a hubport aborts QEMU (`!peer->peer`):
+  `net<N>` is bound only after its own `netdev_add` succeeded, and the operations of a host are serialized.
+- **A moved cable stays cut 3 s.** A guest can miss a very short cut: an `e1000` card moved at once from a switch
+  to another kept its ARP entries. Changed cards are unplugged first and share the wait; the request answers once
+  they are plugged again.
+- **Switch restart.** The VDE netdev of a stopped switch stays dead: starting a switch unplugs and plugs again every
+  running card wired to it.
+- Capture (`filter-dump` on `lan<N>`) is not affected by a change of cable. `activeConfig.networkInterfaces`
+  follows the cables, so only a different number of cards (or VirtualBox) leaves a restart pending.
+
 ## Guest agent (live addresses)
 
 A running host shows the addresses it reports in the Graphic view. Nothing is installed by hand and nothing

@@ -64,7 +64,11 @@ Companions needed to understand the JSON files:
 
 ### 2.1 `config.json` — system catalog
 
-Top level: `{"schemaVersion": 2, "systems": {...}}` and nothing else.
+Top level: `{"schemaVersion": 3, "systems": {...}}` and nothing else.
+
+**Format decision (hot cables): `schemaVersion` 3, no migration.** Every profile now ends with `nics` and
+`systems.default` must give it, so a `config.json` of version 2 is refused at start; edit a custom file by hand
+(set `"schemaVersion": 3`, add `"nics": 1` to `default`).
 
 **Format decision (GAG01): `schemaVersion` 2, no migration.** Every profile now ends with a boolean `guestAgent` for each
 engine and `systems.default` must give them, so a `config.json` of version 1 (or without those keys) is refused at start;
@@ -101,6 +105,7 @@ checks below is an error (the server and the runner refuse to start).
 | `cdromInterface` | `{ide}` | `ide` | F |
 | `diskInterface` | qemu: `{ide, virtio}`; vbox: `{sata}` | `virtio:qemu`, `sata:vbox` | F |
 | `networkModel` | `{virtio, e1000}` | `virtio` | F |
+| `nics` | integer 0–4: the Ethernet cards of a new host, unplugged unless chosen (a topology gets at least this many; Host Settings changes the number for one host) | `1` | F |
 | `image` | non-empty path, no control character; relative to the project root or absolute; `null` only in `default` | `null` | F |
 | `guestAgent` | boolean; says whether the IMAGE of the system contains the guest agent of the engine: `guestAgent:qemu` = `qemu-guest-agent` (channel `org.qemu.guest_agent.0`), `guestAgent:vbox` = VirtualBox Guest Additions. A capability of the image, not a host setting: it is not in Host Settings and never written to `host.json` | `false:qemu`, `false:vbox` | F |
 
@@ -115,7 +120,7 @@ Minimal real example (the shipped file has five systems; two shown):
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "systems": {
     "default": {
       "type": "linux", "arch": "x86_64", "mode": "text", "label": "Default Linux",
@@ -124,7 +129,7 @@ Minimal real example (the shipped file has five systems; two shown):
       "acceleration:qemu": "kvm", "acceleration:vbox": "default", "boot": "disk",
       "extraOptions:qemu": ["-machine", "q35", "-cpu", "host", "-nic", "none"],
       "cdromInterface": "ide", "diskInterface:qemu": "virtio",
-      "diskInterface:vbox": "sata", "networkModel": "virtio", "image": null,
+      "diskInterface:vbox": "sata", "networkModel": "virtio", "nics": 1, "image": null,
       "guestAgent:qemu": false, "guestAgent:vbox": false
     },
     "debian13-legacy": {
@@ -386,8 +391,9 @@ Rules:
 - A disconnected interface has `"switchId": null, "port": null` but keeps its MAC.
 - The disks of a ZIP are the members `<host>/disk.qcow2` and `<host>/disk.vdi`; a
   `disks` key in `host.json` is refused (it is computed from the members).
-- Interface changes, hardware changes and the startup-disk option apply at the
-  next start, not by hotplug. The editable startup script is not in this file:
+- A QEMU host that runs applies a new `switchId` at once (its cable moves; the MAC stays with the card). Adding or
+  removing an interface, hardware changes and the startup-disk option apply at the next start, as does every change
+  on VirtualBox. The editable startup script is not in this file:
   it is `startup/start.sh` (section 2.10).
 - The switch of the session engine does not rewrite `host.json`: nothing in it depends on
   the engine.

@@ -224,7 +224,12 @@ test('launch preview builds QEMU commands for a new host without creating it', t
   assert.match(preview.commands[0], /^qemu-img create -f qcow2 -F raw -b /);
   assert.ok(preview.commands[0].includes(path.join(runtimeDir, HOST_1, 'disk.qcow2')));
   assert.match(preview.commands[1], /^qemu-system-x86_64 /);
-  assert.ok(preview.commands[1].includes(`vde,id=lan0,sock=${sw.socketDir},port=1`));
+  // One hubport per card, and QEMU paused: the cable to the switch is added through the monitor.
+  assert.ok(preview.commands[1].includes('hubport,id=lan0,hubid=0'));
+  assert.ok(preview.commands[1].includes('hubport,id=lan1,hubid=1'));
+  assert.match(preview.commands[1], /id=nic0,netdev=lan0,mac=/);
+  assert.match(preview.commands[1], / -S$/);
+  assert.ok(!preview.commands[1].includes(sw.socketDir));
   assert.ok(preview.commands[1].includes(`unix:${path.join(runtimeDir, HOST_1, 'mon.sock')},server=on,wait=off`));
   assert.deepEqual(preview.storage.map(item => item.label), ['Base image (RAW)', 'Working disk (QCOW2 overlay)', 'Startup disk (cd-rom)']);
   assert.equal(preview.storage[2].path, 'Not created');

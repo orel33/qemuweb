@@ -21,6 +21,7 @@ const {createSessionRuntime} = require('./session-runtime');
 const {createDisks} = require('./media/disks');
 const {createGuestIsoManager} = require('./media/guest-iso');
 const {createNics} = require('./network/nics');
+const {createNicWiring} = require('./network/nic-wiring');
 const {createQemu} = require('./engines/qemu');
 const {createVirtualBox} = require('./engines/vbox');
 const {createMonitor} = require('./engines/qemu-monitor');
@@ -56,6 +57,7 @@ function createSessionRunner({session, commands, root, runtimeRoot, configPath, 
   ctx.qemu = createQemu(ctx);
   ctx.vbox = createVirtualBox(ctx);
   ctx.monitor = createMonitor(ctx);
+  ctx.nicWiring = createNicWiring(ctx);
   ctx.capture = createCapture(ctx);
   ctx.captureLive = createCaptureLive(ctx);
   ctx.guestAgent = createGuestAgent(ctx);
@@ -172,6 +174,7 @@ function createSessionRunner({session, commands, root, runtimeRoot, configPath, 
     // Network
     validateNetworkInterfaces: nics.validateNetworkInterfaces,
     assignNetworkInterfaces: nics.assignNetworkInterfaces,
+    nicWiring: ctx.nicWiring,
 
     // System catalog and engine selection
     readConfig: catalog.readConfig,

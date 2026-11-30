@@ -33,11 +33,12 @@ function createNics(ctx) {
         usedMacs.add(retained.mac);
         continue;
       }
-      let mac;
-      for (let salt = 0; ; salt++) {
+      // The MAC belongs to the card, not to its cable: it survives a change of switch.
+      let mac = retained?.mac;
+      for (let salt = 0; !mac; salt++) {
         const digest = crypto.createHash('sha256').update(`${node.id}:${index}${salt ? `:${salt}` : ''}`).digest();
-        mac = `02:${[...digest.subarray(0, 5)].map(byte => byte.toString(16).padStart(2, '0')).join(':')}`;
-        if (!usedMacs.has(mac)) break;
+        const candidate = `02:${[...digest.subarray(0, 5)].map(byte => byte.toString(16).padStart(2, '0')).join(':')}`;
+        if (!usedMacs.has(candidate)) mac = candidate;
       }
       usedMacs.add(mac);
       if (sw === null) {

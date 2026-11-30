@@ -26,7 +26,9 @@
     "test:check-runner-remote": "node test/integration/check-runner-remote.js",
     "test:check-load": "node test/integration/check-load.js",
     "test:check-load-start": "node test/integration/check-load-start.js",
-    "test:check-console": "node test/integration/check-console.js"
+    "test:check-console": "node test/integration/check-console.js",
+    "test:check-hot-cables-alpine": "HOT_CABLES_PROFILE=alpine node test/integration/check-hot-cables.js",
+    "test:check-hot-cables-debian13-legacy": "HOT_CABLES_PROFILE=debian13-legacy node test/integration/check-hot-cables.js"
   },
   "engines": {
     "node": "^24.0.0"

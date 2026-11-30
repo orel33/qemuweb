@@ -44,6 +44,14 @@ export function nextMachineName(kind) {
 // A new host or switch ID, none of the nodes of this page.
 export const newNodeId = kind => newId(kind, machines);
 
+// The cards of a new host: the number its system plans (config.json, nics), all unplugged.
+export function spareInterfaces(imageId) {
+  return Array(store.images.find(image => image.id === imageId)?.nics ?? 1).fill(null);
+}
+// Whether new switch assignments apply to a running host at once: a QEMU host that keeps its cards.
+export function hotCables(engine, before, after) {
+  return engine === 'qemu' && before.length === after.length;
+}
 export async function addHost({id = newNodeId('host'), name, imageId, engine, interfaces, settings, guestMedia, startupDiskEnabled = false, select = true}) {
   const image = store.images.find(item => item.id === imageId);
   let body;

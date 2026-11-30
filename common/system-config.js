@@ -3,11 +3,12 @@
 const fs = require('fs');
 const {validatePorts} = require('./console-id');
 const {CONFIG_SCHEMA_VERSION} = require('./schema-versions');
+const {MAX_INTERFACES} = require('./capture');
 
 const engines = ['qemu', 'vbox'];
 const editableKeys = ['memory', 'cpus', 'clock', 'startupDiskEnabled', 'serialPorts'];
 const keywords = new Set(['type', 'arch', 'mode', 'label', ...editableKeys, 'firmware',
-  'acceleration', 'boot', 'extraOptions', 'cdromInterface', 'diskInterface', 'networkModel', 'image', 'guestAgent']);
+  'acceleration', 'boot', 'extraOptions', 'cdromInterface', 'diskInterface', 'networkModel', 'image', 'guestAgent', 'nics']);
 
 function isObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 
@@ -102,6 +103,8 @@ function validateProfile(profile, id, engine) {
   // A capability of the image, not a host setting (not in editableKeys): whether the guest agent of
   // this engine is installed in the image (QEMU: qemu-guest-agent; VirtualBox: Guest Additions).
   if (typeof profile.guestAgent !== 'boolean') throw new Error(`guestAgent:${engine} must be true or false: ${id}.`);
+  // The number of Ethernet cards of a new host; Host Settings can change it for one host.
+  if (!Number.isInteger(profile.nics) || profile.nics < 0 || profile.nics > MAX_INTERFACES) throw new Error(`nics must be an integer from 0 to ${MAX_INTERFACES}: ${id}.`);
   if (id === 'default' && profile.image === null) return;
   if (typeof profile.image !== 'string' || !profile.image || /[\x00-\x1f\x7f]/.test(profile.image)) {
     throw new Error(`Missing image for ${id}/${engine}.`);

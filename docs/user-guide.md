@@ -458,8 +458,26 @@ drawn for a host without an address or whose agent has not started yet (the firs
   (the usual dialog opens first). **Connect** links a host interface to a switch: click a
   host, choose its interface (or a new one), then click a switch; clicking a switch first
   also works. Click a link to select it, then **Remove link** disconnects that interface
-  (the interface itself stays; remove it in Host Settings). A running host needs a restart
-  for the change to apply, as in Host Settings. `Esc` cancels an editing mode.
+  (the interface itself stays; remove it in Host Settings). On a running QEMU host the cable
+  moves at once; adding a new interface needs a restart. `Esc` cancels an editing mode.
+
+### Network cards and cables
+
+A new host gets the number of Ethernet cards its system plans (`nics` in `config.json`), unplugged unless
+you choose their switches. On a QEMU host:
+
+- **Cables move while the host runs.** Connect, unplug or change the switch of a card, in **Host Settings →
+  Network** (then **OK**) or with **Connect** and **Remove link** in the Graphic view. No restart: the guest keeps
+  the same card and MAC address. A cable moved to another switch stays cut about 3 s, so that the guest sees its
+  link go down and up. Addresses typed in the guest stay; a DHCP lease may have to be renewed.
+- **Cards do not.** Adding or removing an interface (**+ Interface**, **×**) applies after a restart. Plan the
+  cards a lab needs before starting the host.
+- A card may point to a stopped switch: its cable is plugged when the switch starts. A switch that stops
+  unexpectedly and is started again gets its running hosts back.
+- A startup script that uses `@SWPORT<n>@` needs that card connected at the next start, even if you unplug it
+  while the host runs.
+
+On a VirtualBox host every network change applies after a restart.
 
 ### Network and services of Debian 13 Cloud hosts
 
