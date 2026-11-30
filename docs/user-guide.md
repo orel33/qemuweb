@@ -445,9 +445,9 @@ drawn for a host without an address or whose agent has not started yet (the firs
 - **Buttons of a host card**, at its top right: **Play** (**Resume** once it has a working disk) turns into **Stop** while
   the host runs. A stopped host reads **NEW** without a working disk (Play creates one from the base image) and
   **STOPPED** with one (Resume keeps the changes made in it); a stopped switch always reads **STOPPED**. **Console** opens its console window; **Settings** opens Host
-  Settings; **Add interface** gives the host one more network card, not connected (up to 4; a running host needs a
-  restart for it, now or later); **Plug** starts **Connect** from this host (choose the interface, then click a switch; greyed out
-  without a switch). **A switch card** has Play/Stop (a switch with running hosts connected cannot be stopped),
+  Settings; **Add interface** gives a stopped host one more network card, not connected (up to 4); **Plug** starts **Connect** from this host (choose the interface, then click a switch; greyed out
+  without a switch). **A switch card** has Play/Stop (Stop is greyed out while hosts connected to it run: stop them first; the same in
+  the console's menu),
   Console (its management terminal) and Plug (then click a host). An observer without control cannot use Play and Stop, Settings, Add interface and Plug. A long host name is shortened on
   the card to leave them room (it is whole in the hover details).
 - **Consoles**: a double click (or Enter on a focused card) opens the node's console in a floating window over the
@@ -467,11 +467,17 @@ drawn for a host without an address or whose agent has not started yet (the firs
   raised). Positions and sizes are relative to the Graphic view, so a smaller browser shows each window at the
   same place, kept inside its own window.
 - **Edit** (greyed out when observing): **Host** and **Switch** add a node where you click next
-  (the usual dialog opens first). **Connect** links a host interface to a switch: click a
-  host, choose its interface (or a new one), then click a switch; clicking a switch first
-  also works. Click a link to select it, then **Remove link** disconnects that interface
-  (the interface itself stays; remove it in Host Settings). A running host needs a restart
-  for the change to apply, as in Host Settings. `Esc` cancels an editing mode.
+  (the usual dialog opens first). A node added with the bottom toolbar goes to a free place of the part of
+  the graph you see. **Start automatically** is unchecked for a new host, so that you can wire it first. **Connect** and the **Plug** button of a card pull a cable between a host and a
+  switch, from either end: **drag** from the plug and release on the target, or **click** it (or **Connect**, then a
+  node) and click the target. The cable follows the pointer, drawn like the links (curved or rectilinear); the nodes that can take it are outlined, and the one
+  aimed at lights up. With one free interface the host is connected at once; with several, pick one among the free
+  ones. A host without a free interface cannot take a cable: add an interface or remove a link first. Release or
+  click elsewhere, or press `Esc`, to drop the cable.
+  **The network of a host changes only while it is stopped**: stop it first to connect or unplug a cable, or to
+  add or remove an interface (here and in **Host Settings → Network**).
+  Click a link to select it, then **Remove link** disconnects that interface of a stopped host
+  (the interface itself stays; remove it in Host Settings). `Esc` cancels an editing mode.
 
 ### Network and services of Debian 13 Cloud hosts
 

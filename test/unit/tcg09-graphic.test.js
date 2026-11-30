@@ -152,3 +152,56 @@ test('a host card has Play/Stop, Console, Settings, Add interface and Plug butto
   assert.match(view, /event\.target\.closest\('\.graphic-tooltip, \.graphic-popover, \.node-action'\)\) return;/);
   assert.match(view, /\} else if \(action === 'console'\) openFloatingConsole\(id\);\s*else if \(action === 'settings'\) openHostSettings\(\);\s*else if \(action === 'add-nic'\) addInterface\(id\);\s*else if \(action === 'plug'\) startConnectFrom\(id\);/);
 });
+
+test('GRA04: a cable is pulled from a plug to the target; the host takes its only free interface, else one is picked', () => {
+  const edit = fs.readFileSync('public/graphic-edit.js', 'utf8');
+  const css = fs.readFileSync('public/css/app.css', 'utf8');
+  assert.match(edit, /else if \(free\.length === 1\) connect\(free\[0\]\);/);
+  assert.match(edit, /free\.map\(nic => \(\{label: `eth\$\{nic\}`/, 'only free interfaces are offered');
+  assert.doesNotMatch(edit, /New interface'/);
+  assert.match(edit, /graphicCanvas\.addEventListener\('pointerdown', pressOnCard, true\);/);
+  assert.match(edit, /if \(!dragged\) return;/, 'a click leaves the cable out');
+  assert.match(edit, /if \(under && under !== source\) handleEditClick\(\{nodeId: under\}\);\s*if \(!picking\) cancelEditMode\(\);/, 'released elsewhere: dropped');
+  assert.match(edit, /const lockedReason = host => \(host\.running \|\| host\.busy \?/);
+  assert.doesNotMatch(edit, /chooseRestartTiming|\/reboot/, 'no restart to offer: the host is stopped');
+  assert.match(edit, /\(from\.kind === 'switch'\) === \(to\.kind === 'switch'\)\) return false;/);
+  assert.match(css, /\.graphic-wire \{[^}]*pointer-events: none/);
+});
+
+test('a new node goes to a free place of the visible graph, whole, and covers no other card', () => {
+  const {freeSpot} = require('../../public/topology-graphic');
+  const area = {left: -800, top: -400, right: 800, bottom: 400};
+  assert.deepEqual(freeSpot(area, []), {x: 0, y: 0}, 'the center when it is free');
+  const others = [{x: 0, y: 0}];
+  for (let n = 0; n < 8; n++) {
+    const spot = freeSpot(area, others);
+    assert.ok(spot.x - CARD_WIDTH / 2 >= area.left && spot.x + CARD_WIDTH / 2 <= area.right && spot.y - CARD_HEIGHT / 2 >= area.top && spot.y + CARD_HEIGHT / 2 <= area.bottom, `card ${n} is visible`);
+    assert.ok(others.every(other => Math.abs(other.x - spot.x) >= CARD_WIDTH || Math.abs(other.y - spot.y) >= CARD_HEIGHT), `card ${n} covers none`);
+    others.push(spot);
+  }
+  const small = {left: 0, top: 0, right: 100, bottom: 100};
+  assert.deepEqual(freeSpot(small, []), {x: 50, y: 50}, 'a view smaller than a card: its center');
+  assert.notDeepEqual(freeSpot(small, [{x: 50, y: 50}]), {x: 50, y: 50}, 'not exactly on another card');
+});
+
+test('the cable being pulled is drawn in the style of the links', () => {
+  const {cablePath} = require('../../public/topology-graphic');
+  assert.match(cablePath('curved', {x: 0, y: 0}, {x: 300, y: 40}), /^M 0 0 C 150 0, 150 40, 300 40$/);
+  assert.equal(cablePath('rectilinear', {x: 0, y: 0}, {x: 300, y: 40}), 'M 0 0 H 150 V 40 H 300');
+  assert.equal(cablePath('rectilinear', {x: 0, y: 0}, {x: 40, y: -300}), 'M 0 0 V -150 H 40 V -300');
+});
+
+test('Stop of a switch is greyed out while a host connected to it runs, as the runner refuses it', () => {
+  const {switchStopBlocker} = require('../../public/topology-graphic');
+  const host = (hostname, running, interfaces) => ({kind: 'host', hostname, running, interfaces});
+  const nodes = [host('h1', true, ['s1']), host('h2', true, [null, 's1']), host('h3', false, ['s1']), host('h4', true, ['s2']), {kind: 'switch', id: 's1', running: true}];
+  assert.equal(switchStopBlocker('s1', nodes), 'Stop the connected hosts first', 'no host name in the reason');
+  assert.equal(switchStopBlocker('s3', nodes), '');
+  assert.equal(switchStopBlocker('s1', [host('h3', false, ['s1'])]), '', 'stopped hosts do not block');
+  for (const file of ['public/workspace.js', 'public/nodes.js']) assert.match(fs.readFileSync(file, 'utf8'), /TopologyGraphic\.switchStopBlocker\(machine\.id, machines\.values\(\)\)/, file);
+});
+
+test('Host Settings adds an interface with the button and icon of the host cards', () => {
+  assert.match(fs.readFileSync('public/index.html', 'utf8'), /<button id="add-nic" class="add-nic-button" type="button" title="Add a network interface"/);
+  assert.match(fs.readFileSync('public/host-settings.js', 'utf8'), /addNic\.append\(TopologyGraphic\.actionIcon\('add-nic'\)\);/);
+});

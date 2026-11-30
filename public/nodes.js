@@ -7,7 +7,7 @@ import {activeMachine, activePane, consoleSessions, renderTabs, restoreSavedView
 import {imageSelect} from './node-dialogs.js';
 import {qemuOptionsPanel, renderQemuOptions, settingsMachine} from './host-settings.js';
 import {generalSettingsError, namingSchemeSelect, showGeneralSettings} from './general-settings.js';
-import {renderGraphic} from './graphic-view.js';
+import {keepShownPositions, renderGraphic, showNewNode} from './graphic-view.js';
 import {observedLogin, refollow} from './observe.js';
 import {resetSessionText, sessionPhrase} from './file-kinds.js';
 import {parseStartErrors, showStartFailure} from './start-failure.js';
@@ -49,6 +49,8 @@ export async function addHost({id = newNodeId('host'), name, imageId, engine, in
   let body;
   ({id, body} = await createWithNewIds('host', id, nodeId => requestJson('/api/hosts', jsonRequest('POST', {id: nodeId, name, imageId, engine, interfaces, settings, guestMedia, startupDiskEnabled}), 'Cannot create host'), machines));
   const machine = {id, kind: 'host', hostname: body.name, osHint: image?.label || 'System', imageId: body.imageId, hasDifferentialDisk: !!image?.hasDifferentialDisk, engine: body.engine, interfaces: body.interfaces, networkInterfaces: body.networkInterfaces || [], settings: body.settings, settingsLoaded: !!body.settings, guestMedia: body.guestMedia, startupDiskEnabled: body.startupDiskEnabled, serialPorts: body.settings?.serialPorts ?? ['ttyS0'], running: false, hasLaunched: false, addresses: {}, message: 'Host ready to start', logs: [], serial: '', serial2: '', monitorOutput: ''};
+  keepShownPositions();
+  showNewNode(id);
   machines.set(id, machine);
   if (select) selectMachine(id);
   else renderGraphic();
@@ -56,6 +58,8 @@ export async function addHost({id = newNodeId('host'), name, imageId, engine, in
 }
 export async function addSwitch({name, autostart}) {
   const {id, body} = await createWithNewIds('switch', newNodeId('switch'), nodeId => requestJson('/api/switches', jsonRequest('POST', {id: nodeId, name, autostart}), 'Cannot create switch'), machines);
+  keepShownPositions();
+  showNewNode(id);
   machines.set(id, {id, kind: 'switch', hostname: body.name, osHint: 'VDE switch', interfaces: [], running: body.running, hasLaunched: body.running, message: body.message, logs: [], serial: ''});
   selectMachine(id);
 }
@@ -230,6 +234,7 @@ export async function startActiveMachine() {
 export async function stopActiveMachine() {
   const machine = activeMachine();
   if (!machine || !machine.running) return;
+  if (machine.kind === 'switch' && TopologyGraphic.switchStopBlocker(machine.id, machines.values())) return;
   machine.busy = true;
   machine.operation = 'stopping';
   machine.error = null;
@@ -240,7 +245,11 @@ export async function stopActiveMachine() {
     await requestJson(route, {method: 'POST'}, 'Failed to stop');
     machine.running = false;
     machine.message = machine.kind === 'switch' ? 'VDE switch stopped' : 'Host stopped; current disk kept';
-  } catch (error) { machine.message = error.message; machine.error = error.message; }
+  } catch (error) {
+    machine.message = error.message;
+    // A refusal, not a failure: the switch still runs (a connected host started meanwhile).
+    if (!/Stop connected hosts before stopping this switch/.test(error.message)) machine.error = error.message;
+  }
   finally { machine.busy = false; updateControls(); }
 }
 export function removeActiveMachine() { if (store.activeId) return closeMachine(store.activeId); }

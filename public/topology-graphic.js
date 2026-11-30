@@ -327,6 +327,43 @@
     return {nodes: [...nodes.values()], links, hosts, switches: machines.length - hosts};
   }
 
+  // Where to put a new card so that it shows: the free place closest to the center of `area` {left, top,
+  // right, bottom} (the visible part of the graph, in world coordinates) where the whole card fits without
+  // covering another one (`others`: their centers {x, y}). With no free place, near the center, shifted so
+  // as not to hide a card exactly.
+  function freeSpot(area, others) {
+    const center = {x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2};
+    const step = {x: (CARD_WIDTH + 32) / 2, y: (CARD_HEIGHT + 40) / 2};
+    const columns = Math.floor((area.right - area.left) / 2 / step.x);
+    const rows = Math.floor((area.bottom - area.top) / 2 / step.y);
+    const candidates = [];
+    for (let column = -columns; column <= columns; column++) {
+      for (let row = -rows; row <= rows; row++) candidates.push({x: center.x + column * step.x, y: center.y + row * step.y});
+    }
+    const distance = point => Math.hypot(point.x - center.x, point.y - center.y);
+    const inside = point => point.x - CARD_WIDTH / 2 >= area.left && point.x + CARD_WIDTH / 2 <= area.right
+      && point.y - CARD_HEIGHT / 2 >= area.top && point.y + CARD_HEIGHT / 2 <= area.bottom;
+    const free = point => others.every(other => Math.abs(other.x - point.x) >= CARD_WIDTH + 16 || Math.abs(other.y - point.y) >= CARD_HEIGHT + 24);
+    const found = candidates.sort((a, b) => distance(a) - distance(b)).find(point => inside(point) && free(point));
+    const shift = (others.length % 5) * 24;
+    return found || {x: center.x + shift, y: center.y + shift};
+  }
+
+  // The path of the cable being pulled from `from` to `to`, in the style of the links: a Bézier curve, or
+  // horizontal and vertical segments. It leaves and arrives along the axis where the ends are farthest apart.
+  function cablePath(style, from, to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const vertical = Math.abs(dy) >= Math.abs(dx);
+    if (style === 'rectilinear') {
+      const middle = vertical ? from.y + dy / 2 : from.x + dx / 2;
+      return vertical ? `M ${from.x} ${from.y} V ${middle} H ${to.x} V ${to.y}` : `M ${from.x} ${from.y} H ${middle} V ${to.y} H ${to.x}`;
+    }
+    const reach = Math.sign(vertical ? dy : dx) * Math.max(36, Math.min(150, Math.hypot(dx, dy) / 2));
+    const [x, y] = vertical ? [0, reach] : [reach, 0];
+    return `M ${from.x} ${from.y} C ${from.x + x} ${from.y + y}, ${to.x - x} ${to.y - y}, ${to.x} ${to.y}`;
+  }
+
   // The bounding box of the cards, in world coordinates, or null for an empty graph.
   function boundsOf(graph) {
     if (!graph.nodes.length) return null;
@@ -418,6 +455,22 @@
     return group;
   }
 
+  // Why a switch cannot be stopped now, or '': as the runner, which refuses while a host connected to it
+  // runs. `machines` are the nodes of the session.
+  function switchStopBlocker(switchId, machines) {
+    const used = [...machines].some(machine => machine.kind !== 'switch' && machine.running && (machine.interfaces || []).includes(switchId));
+    return used ? 'Stop the connected hosts first' : '';
+  }
+
+  // The icon of a card button, for the same button elsewhere (Host Settings).
+  function actionIcon(name) {
+    const action = HOST_ACTIONS.find(item => item.name === name);
+    const icon = element('svg', {viewBox: '0 0 24 24', class: 'node-action-icon', 'aria-hidden': 'true'});
+    if (action.symbol) icon.append(element('use', {href: `#${action.symbol}`}));
+    else for (const d of action.paths) icon.append(element('path', {d}));
+    return icon;
+  }
+
   function nodeActions(machine, graph, right, y) {
     const isSwitch = machine.kind === 'switch';
     const offered = isSwitch ? HOST_ACTIONS.filter(action => SWITCH_ACTIONS.includes(action.name)) : HOST_ACTIONS;
@@ -428,10 +481,14 @@
       const action = entry.name === 'power' ? {...entry, ...power}
         : entry.name === 'plug' && isSwitch ? {...entry, label: 'Connect a host'} : entry;
       const x = right - (offered.length - index) * (ACTION_SIZE + ACTION_GAP) + ACTION_GAP;
-      // Why the button does nothing now, or ''.
-      const reason = action.name === 'plug' && !(isSwitch ? graph.hosts : graph.switches) ? `Add a ${isSwitch ? 'host' : 'switch'} first`
+      // Why the button does nothing now, or ''. The network of a host changes only while it is stopped.
+      const networkAction = !isSwitch && (action.name === 'add-nic' || action.name === 'plug');
+      const reason = networkAction && (machine.running || machine.busy) ? 'Stop the host to change its network'
+        : action.name === 'plug' && !(isSwitch ? graph.hosts : graph.switches) ? `Add a ${isSwitch ? 'host' : 'switch'} first`
+        : action.name === 'plug' && !isSwitch && !(machine.interfaces || []).some(switchId => !switchId) ? 'No free interface: add one or unplug a cable'
         : action.name === 'add-nic' && (machine.interfaces?.length || 0) >= MAX_INTERFACES ? `A host has at most ${MAX_INTERFACES} interfaces`
-          : (action.name === 'add-nic' || action.name === 'power') && machine.busy ? 'Wait for the current action to finish' : '';
+          : action.name === 'power' && machine.busy ? 'Wait for the current action to finish'
+            : action.name === 'power' && isSwitch && machine.running ? switchStopBlocker(machine.id, graph.nodes.map(node => node.machine)) : '';
       const label = reason || action.label;
       const button = element('g', {class: `node-action ${action.kind}`, transform: `translate(${x}, ${y})`, tabindex: '0', role: 'button',
         'aria-label': `${label}: ${machine.hostname}`});
@@ -439,9 +496,10 @@
       if (action.state) button.dataset.state = action.state;
       if (reason) button.dataset.blocked = 'true';
       button.append(element('title', {}, label), element('rect', {width: ACTION_SIZE, height: ACTION_SIZE, rx: 5}));
-      const icon = element('svg', {x: 3.5, y: 3.5, width: 15, height: 15, viewBox: '0 0 24 24', class: 'node-action-icon', 'aria-hidden': 'true'});
-      if (action.symbol) icon.append(element('use', {href: `#${action.symbol}`}));
-      else for (const d of action.paths) icon.append(element('path', {d}));
+      // The icon of the state for Play and Stop, else the action's own.
+      const icon = action.state ? element('svg', {viewBox: '0 0 24 24', class: 'node-action-icon', 'aria-hidden': 'true'}) : actionIcon(action.name);
+      if (action.state) icon.append(element('use', {href: `#${action.symbol}`}));
+      for (const [key, value] of Object.entries({x: 3.5, y: 3.5, width: 15, height: 15})) icon.setAttribute(key, String(value));
       button.append(icon);
       actions.append(button);
     });
@@ -512,5 +570,5 @@
     svg.dataset.zoom = view.k < 0.6 ? 'far' : 'near';
   }
 
-  return {CARD_WIDTH, CARD_HEIGHT, rectilinearRoute, buildGraph, boundsOf, describe, draw, applyView, stateOf, addressesOf, addressText};
+  return {CARD_WIDTH, CARD_HEIGHT, rectilinearRoute, freeSpot, cablePath, switchStopBlocker, actionIcon, buildGraph, boundsOf, describe, draw, applyView, stateOf, addressesOf, addressText};
 });

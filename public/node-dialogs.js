@@ -51,7 +51,8 @@ function openCreateDialog(kind) {
   createDraft = host ? {engine: generalSettings.engine, interfaces: [null], hasLaunched: false, busy: false} : null;
   createNetwork.hidden = !host;
   if (host) renderCreateNicControls();
-  createAutostart.checked = true;
+  // A new host waits for its cables; a new switch starts.
+  createAutostart.checked = !host;
   document.getElementById('create-autostart-row').hidden = false;
   createError.hidden = true;
   createError.textContent = '';

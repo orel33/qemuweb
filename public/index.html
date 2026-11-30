@@ -101,7 +101,8 @@
     <section class="settings-tab-panel" id="host-panel-network" role="tabpanel" aria-labelledby="host-tab-network" data-settings-panel="network" hidden><div id="settings-network">
       <div id="settings-network-profile"></div>
       <section class="network-controls" id="network-controls" aria-label="Ethernet interfaces">
-        <div class="network-controls-head"><button id="add-nic" type="button">+ Interface</button></div>
+        <p class="network-help" id="network-locked" role="status" hidden>Stop the host to change its network connections.</p>
+        <div class="network-controls-head"><button id="add-nic" class="add-nic-button" type="button" title="Add a network interface" aria-label="Add a network interface"></button></div>
         <div id="nic-list"></div>
       </section>
     </div></section>
@@ -126,7 +127,7 @@
       <div class="settings-section settings-commands"><h3>Extra options</h3><pre id="settings-extra-options"></pre></div>
       <div class="settings-section settings-commands"><h3>Full launch commands</h3><pre id="options-commands"></pre></div>
     </section>
-    <div class="host-create-actions" id="host-create-actions" hidden><div class="host-action-options"><label class="create-autostart"><input id="host-autostart" type="checkbox" checked>Start automatically</label></div><button id="cancel-host-create" type="button">Cancel</button><button id="confirm-host-create" type="submit">OK</button></div>
+    <div class="host-create-actions" id="host-create-actions" hidden><div class="host-action-options"><label class="create-autostart"><input id="host-autostart" type="checkbox">Start automatically</label></div><button id="cancel-host-create" type="button">Cancel</button><button id="confirm-host-create" type="submit">OK</button></div>
     </form>
   </dialog>
   <dialog class="confirm-dialog capture-dialog" id="capture-dialog" aria-labelledby="capture-dialog-title">

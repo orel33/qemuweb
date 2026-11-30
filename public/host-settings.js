@@ -278,8 +278,10 @@ export async function refreshLaunchPreview(machine) {
 
 export function renderNicControls(machine, list = nicList, addButton = addNic, onChange = () => { clearStartupTemplateError(); refreshLaunchPreview(machine); }) {
   list.replaceChildren();
-  const locked = machine.busy;
+  // The network of a host changes only while it is stopped.
+  const locked = machine.busy || machine.running;
   addButton.disabled = locked || (machine.interfaces || []).length >= 4;
+  if (list === nicList) document.getElementById('network-locked').hidden = !machine.running;
   for (const [index, selected] of (machine.interfaces || []).entries()) {
     const row = document.createElement('div'); row.className = 'nic-row';
     const label = document.createElement('span'); label.textContent = `Ethernet ${index}`;
@@ -319,7 +321,7 @@ export async function openHostSettingsCreate() {
     settings: null, settingsLoaded: false, running: false, hasLaunched: false, busy: false,
     guestMedia: {script: defaultStartScript(interfaces), resources: []}, startupDiskEnabled: !!image?.startupDiskEnabled
   };
-  hostAutostart.checked = true;
+  hostAutostart.checked = false;
   hostCreateActions.hidden = false;
   hostAutostart.closest('label').hidden = false;
   settingsTitle.textContent = 'Add a new host';
@@ -368,6 +370,8 @@ function selectSettingsTab(name, focus = false) {
 }
 
 export function initHostSettings() {
+  // The button of the host cards of the Graphic view, with its icon.
+  addNic.append(TopologyGraphic.actionIcon('add-nic'));
   addNic.addEventListener('click', () => {
     const machine = settingsMachine();
     if (!machine || machine.kind !== 'host' || machine.busy || machine.interfaces.length >= 4) return;

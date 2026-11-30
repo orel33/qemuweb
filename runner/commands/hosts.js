@@ -92,6 +92,9 @@ const commands = {
     if (typeof body.startupDiskEnabled !== 'boolean') throw new Error('Invalid startup CD-ROM option.');
     const switches = validateNetworkInterfaces(body.interfaces, node.engine, false);
     const oldSwitches = node.networkInterfaces.map(nic => nic.switchId);
+    if (node.machine && JSON.stringify(body.interfaces) !== JSON.stringify(oldSwitches)) {
+      throw statusError('Stop the host before changing its network connections.', 409);
+    }
     const interfaces = JSON.stringify(body.interfaces) === JSON.stringify(oldSwitches)
       ? node.networkInterfaces : assignNetworkInterfaces(node, switches);
     if (body.startupDiskEnabled) validateStartupTemplate(script, interfaces, true);

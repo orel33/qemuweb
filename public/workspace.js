@@ -50,7 +50,9 @@ function updatePaneActionMenu(pane, machine) {
   pane.actionMenu.querySelector('summary').setAttribute('aria-label', `Actions for ${machine.hostname}`);
   pane.actionButtons.play.querySelector('span').textContent = machine.hasLaunched && !isSwitch ? 'Resume' : 'Play';
   pane.actionButtons.play.disabled = machine.running || busy || (!isSwitch && !store.images.length);
-  pane.actionButtons.stop.disabled = !machine.running || busy;
+  const blocker = isSwitch && machine.running ? TopologyGraphic.switchStopBlocker(machine.id, machines.values()) : '';
+  pane.actionButtons.stop.disabled = !machine.running || busy || !!blocker;
+  pane.actionButtons.stop.title = blocker;
   pane.actionButtons.reboot.hidden = isSwitch;
   pane.actionButtons.reboot.disabled = isSwitch || !machine.running || busy;
   pane.actionButtons.reset.hidden = isSwitch;

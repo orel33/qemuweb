@@ -127,6 +127,24 @@ test('Host Settings under VirtualBox never changes the QEMU values, and they are
   assert.throws(() => hostCommands['host.configure']({session, runner, emit}, {nodeId: ID, body: {...configureBody(runner, ID), engine: 'vbox'}}), /read-only/);
 });
 
+test('the network connections of a running host cannot change; its other settings can', t => {
+  const {runner, session, emit, configure} = setup(t);
+  const ID = 'h-00000002';
+  hostCommands['host.create']({session, runner, emit}, {body: {id: ID, name: 'run', imageId: 'alpine'}});
+  const node = runner.getNode(ID);
+  Object.assign(node, {machine: {}, qemuAcceleration: 'kvm'});
+  const saved = JSON.stringify(node.networkInterfaces);
+  for (const interfaces of [[], [null, null]]) {
+    assert.throws(() => hostCommands['host.configure']({session, runner, emit}, {nodeId: ID, body: {...configureBody(runner, ID), interfaces}}),
+      error => error.status === 409 && /Stop the host before changing its network/.test(error.message), JSON.stringify(interfaces));
+  }
+  assert.equal(JSON.stringify(node.networkInterfaces), saved);
+  assert.doesNotThrow(() => configure(ID, {memory: 1024}));
+  node.machine = null;
+  hostCommands['host.configure']({session, runner, emit}, {nodeId: ID, body: {...configureBody(runner, ID), interfaces: [null, null]}});
+  assert.equal(node.networkInterfaces.length, 2, 'stopped: the cards change');
+});
+
 function configureBody(runner, id) {
   const current = hostCommands['host.config']({runner}, {nodeId: id});
   return {name: current.name, systemId: current.systemId, engine: current.engine, settings: current.settings,

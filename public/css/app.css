@@ -89,6 +89,8 @@ button:disabled { opacity: .45; cursor: default; }
 .nic-row select:disabled { opacity: 1; color: #aeb9c6; background-color: #303942; border-color: #46515d; -webkit-text-fill-color: #aeb9c6; }
 .nic-row button { width: var(--control-field); height: var(--control-field); padding: 0; border-radius: 4px; }
 .network-help { margin: 0; color: #bdc8d6; font-size: 13px; line-height: 1.5; }
+#network-locked { color: #ffd17c; }
+#network-locked[hidden] { display: none; }
 .capture-status { margin: 0; color: #ffb4b4; font-size: 12px; }
 .capture-status:empty { display: none; }
 #network-controls { gap: 10px; margin-top: 10px; padding: 0; border: 0; background: transparent; }
@@ -293,6 +295,15 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 /* The browser's own focus ring is a rectangle around the card's box, whatever the rounding: the card's
    stroke shows the focus (keyboard) and the selection instead. */
 .topology-node, .topology-node:focus, .topology-node:focus-visible { outline: none; }
+/* A cable being pulled (graphic-edit.js): dashed until it aims at a valid target, which lights up. */
+.graphic-wire { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.graphic-wire path { fill: none; stroke: #c5c343; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 8 6; }
+.graphic-wire circle { fill: #c5c343; }
+.graphic-wire[data-aimed="true"] path { stroke: #7ae4a3; stroke-dasharray: none; }
+.graphic-wire[data-aimed="true"] circle { fill: #7ae4a3; }
+.topology-node.is-wire-candidate .node-card { stroke: #c5c343; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.topology-node.is-wire-target .node-card { stroke: #7ae4a3; stroke-width: 4; stroke-dasharray: none; }
+#graphic-canvas[data-cable="true"] .topology-node:not(.is-wire-candidate):not(.is-wire-source) { opacity: .5; }
 /* The buttons at the top right of a card. */
 .node-action { cursor: pointer; outline: none; }
 .node-action rect { fill: #223246; stroke: #52677e; stroke-width: 1; }
@@ -303,6 +314,11 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 .node-action[data-action="console"] { color: #9fc5ef; }
 .node-action[data-action="settings"] { color: #ffd17c; }
 .node-action[data-action="add-nic"] { color: #7ae4a3; }
+/* The same button in Host Settings. */
+.add-nic-button { display: grid; place-items: center; width: var(--control-small); height: var(--control-small); padding: 0; border: 1px solid #52677e; border-radius: 6px; background: #223246; color: #7ae4a3; }
+.add-nic-button:hover:not(:disabled) { background: #304256; border-color: #9cc8ff; }
+.add-nic-button:disabled { opacity: .4; cursor: default; }
+.add-nic-button .node-action-icon { width: 19px; height: 19px; }
 .node-action[data-action="plug"] { color: #c5c343; }
 .node-action[data-blocked="true"], .node-action[aria-disabled="true"], body[data-write-blocked="true"] .node-action.write-action { opacity: .4; cursor: default; }
 .topology-svg[data-zoom="far"] .node-actions { display: none; }

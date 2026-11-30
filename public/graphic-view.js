@@ -161,6 +161,40 @@ export function setGraphicPosition(id, position) {
   publishPosition(id, position, true);
 }
 
+// Nodes just created from this page, to put where they show at the next drawing of the Graphic view.
+const newNodes = new Set();
+
+// Before a node is created: the cards shown stay where they are (the automatic layout, computed again
+// with one more node, would move those never placed).
+export function keepShownPositions() {
+  if (!canWrite()) return;
+  for (const node of graphicGraph?.nodes || []) {
+    if (machines.has(node.id) && !graphicPositions.has(node.id)) setGraphicPosition(node.id, {x: node.x, y: node.y});
+  }
+}
+
+export function showNewNode(id) { newNodes.add(id); }
+
+// Puts the new nodes in the visible part of the graph. A graph not shown yet is fitted whole instead.
+function placeNewNodes(graph) {
+  const created = graph.nodes.filter(node => newNodes.has(node.id));
+  if (!created.length) return false;
+  const rect = canvasSize();
+  if (!rect.width || !rect.height) return false;
+  for (const node of created) newNodes.delete(node.id);
+  if (fitPending || !canWrite()) return false;
+  const topLeft = worldPoint({x: 0, y: 0});
+  const bottomRight = worldPoint({x: rect.width, y: rect.height});
+  const area = {left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y};
+  const others = graph.nodes.filter(node => !created.includes(node));
+  for (const node of created) {
+    const spot = TopologyGraphic.freeSpot(area, others.map(other => ({x: other.x, y: other.y})));
+    setGraphicPosition(node.id, spot);
+    others.push({...node, ...spot});
+  }
+  return true;
+}
+
 // {memory, cpus} of a host: its own settings, else the defaults of its system.
 function specsOf(machine) {
   const profile = store.images.find(item => item.id === machine.imageId);
@@ -270,6 +304,8 @@ export function renderGraphic() {
   const graph = TopologyGraphic.draw(graphicCanvas, machines.values(), graphicPositions,
     {view, linkStyle, selectedId: store.activeId, selectedLink, specs: specsOf, recording: recordingIndicator});
   graphicGraph = graph;
+  // Moved to where they show: drawn again there (refreshEditTools may then move one to a clicked place).
+  if (placeNewNodes(graph)) { renderGraphic(); return; }
   if (selectedLink && !graph.links.some(link => `${link.hostId}:${link.nicIndex}` === selectedLink)) selectedLink = null;
   graphicSummary.textContent = `${graph.hosts} host${graph.hosts === 1 ? '' : 's'} · ${graph.switches} switch${graph.switches === 1 ? '' : 'es'} · ${graph.links.length} link${graph.links.length === 1 ? '' : 's'}`;
   if (wantedViewport) centerOn(wantedViewport);
@@ -454,7 +490,7 @@ export function initGraphicView() {
     if (drag) { if (event.pointerId === drag.pointerId) moveDrag(event); return; }
     const node = findNode(event.target.closest?.('.topology-node')?.dataset.nodeId);
     // Over a button, its own hint shows instead of the details of the node.
-    if (node && event.pointerType !== 'touch' && !event.target.closest('.node-action')) showTooltip(node, event); else hideTooltip();
+    if (node && event.pointerType !== 'touch' && !event.target.closest('.node-action') && graphicCanvas.dataset.mode !== 'connect') showTooltip(node, event); else hideTooltip();
   });
   graphicCanvas.addEventListener('pointerleave', hideTooltip);
   graphicCanvas.addEventListener('click', event => {
