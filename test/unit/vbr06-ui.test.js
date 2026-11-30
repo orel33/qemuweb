@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {read, uiSource} = require('./web-ui-source');
+const {read, moduleSource, uiSource} = require('./web-ui-source');
 
 const html = read('index.html');
 const ui = uiSource();
@@ -29,16 +29,18 @@ test('monitor input handles commands, editing, cancellation, and escape sequence
 });
 
 test('each console pane owns an in-place Console/Monitor/Log switch and one xterm area', () => {
-  assert.equal((html.match(/class="console-view-toggle"/g) || []).length, 4);
-  assert.equal((html.match(/data-view="console"/g) || []).length, 4);
-  assert.equal((html.match(/data-view="monitor"/g) || []).length, 4);
-  assert.equal((html.match(/data-view="log"/g) || []).length, 4);
-  assert.equal((html.match(/class="terminal" id="terminal-/g) || []).length, 4);
-  for (let index = 0; index < 4; index++) {
-    const pane = html.match(new RegExp(`<section class="console-pane" id="console-pane-${index}"[\\s\\S]*?</section>`));
-    assert.ok(pane, `console pane ${index} exists`);
-    assert.match(pane[0], new RegExp(`id="console-view-${index}"[\\s\\S]*id="terminal-${index}"`));
+  // The panes are copies of one template, numbered by pane-element.js.
+  const template = html.match(/<template id="console-pane-template">[\s\S]*?<\/template>/)[0];
+  assert.match(template, /<section class="console-pane" data-active="false">[\s\S]*class="console-view-toggle"[\s\S]*class="terminal"/);
+  for (const pattern of [/class="console-view-toggle"/g, /data-view="console"/g, /data-view="monitor"/g, /data-view="log"/g, /class="terminal"></g]) {
+    assert.equal((html.match(pattern) || []).length, 1, String(pattern));
+    assert.equal((template.match(pattern) || []).length, 1, String(pattern));
   }
+  assert.doesNotMatch(template.slice(template.indexOf('>') + 1), / id="/, 'no ID inside the template: the factory gives them');
+  const factory = moduleSource('pane-element');
+  for (const id of ['console-session', 'console-view', 'console-state', 'terminal', 'terminal-scroll']) assert.match(factory, new RegExp(`'${id}'`), id);
+  assert.match(factory, /element\.id = `console-pane-\$\{index\}`/);
+  assert.match(moduleSource('terminal'), /const TERMINAL_PANES = \['Left', 'Right', 'Lower left', 'Lower right'\];/);
   assert.doesNotMatch(html, /id="monitor-panel"|id="show-monitor"/);
   assert.doesNotMatch(html, /id="show-logs"|id="logs-panel"|id="launch-logs"/);
   assert.match(html, /aria-label="Console" title="Console"/);
@@ -46,7 +48,7 @@ test('each console pane owns an in-place Console/Monitor/Log switch and one xter
   assert.match(html, /aria-label="Log" title="Log"/);
   // Both consoles of a host (ttyS0, ttyS1) share the SquareTerminal icon.
   for (const [icon, perPane] of [['SquareTerminal', 2], ['MonitorCog', 1], ['FileText', 1]]) {
-    assert.equal((html.match(new RegExp(`data-icon="${icon}"`, 'g')) || []).length, 4 * perPane);
+    assert.equal((html.match(new RegExp(`data-icon="${icon}"`, 'g')) || []).length, perPane);
   }
 });
 
