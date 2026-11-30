@@ -171,6 +171,22 @@ test('Ethernet interfaces get unique locally administered MACs and free switch p
   assert.equal(new Set(replanned.map(nic => nic.mac)).size, 3);
 });
 
+test('a card of a running host keeps its MAC when it changes switch or is disconnected', t => {
+  const {runner, cleanup} = setup();
+  t.after(cleanup);
+  const sw1 = addSwitch(runner, SWITCH_1, 's1');
+  const sw2 = addSwitch(runner, SWITCH_2, 's2');
+  const host = runner.createNode(HOST_1, 'host');
+  host.networkInterfaces = runner.assignNetworkInterfaces(host, [sw1, null]);
+  const macs = host.networkInterfaces.map(nic => nic.mac);
+  // As for a running host: what it booted with, which a restart has not replaced yet.
+  host.activeConfig = {networkInterfaces: host.networkInterfaces.map(nic => ({...nic}))};
+  for (const switches of [[sw2, null], [null, sw1], [sw1, sw2]]) {
+    host.networkInterfaces = runner.assignNetworkInterfaces(host, switches);
+    assert.deepEqual(host.networkInterfaces.map(nic => nic.mac), macs);
+  }
+});
+
 test('interface lists are validated against existing and running switches', t => {
   const {runner, cleanup} = setup();
   t.after(cleanup);

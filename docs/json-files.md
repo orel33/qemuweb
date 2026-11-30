@@ -339,7 +339,7 @@ is not readable any more: delete it or rewrite its `host.json` files by hand (re
 | `network.interfaces` | ordered list of 0–4 entries; the only key of `network` | one disconnected | E |
 | `network.interfaces[].switchId` | switch ID of the same session, or `null` | `null` | E |
 | `network.interfaces[].port` | integer 1–32 if connected (unique per switch), `null` otherwise | first free | G |
-| `network.interfaces[].mac` | `xx:xx:xx:xx:xx:xx` lowercase, unique in the session; `02:` + 5 bytes of SHA-256 of `<id>:<index>` | allocated | G |
+| `network.interfaces[].mac` | `xx:xx:xx:xx:xx:xx` lowercase, unique in the session; `02:` + 5 bytes of SHA-256 of `<id>:<index>` when the interface is created, then kept: a change of switch does not change it | allocated | G |
 | `baseImages` | ZIP only, only for a host saved with working disks: one record per disk of the ZIP, keyed by the format of the base image the disk depends on; the keys are exactly the disks present (`raw` for `disk.qcow2`, `vdi` for `disk.vdi`) | — | G |
 | `baseImages.raw`, `baseImages.vdi` | `{size, sha256}` and nothing else: bytes and 64 lowercase hex SHA-256 of the base image file | — | G |
 
