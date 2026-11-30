@@ -513,11 +513,6 @@ export function initWorkspace() {
     button.style.color = NetworkNodeIcons.styles[type].color;
     NetworkNodeIcons.applyAdd(button.querySelector('svg'), type);
   }
-  for (const [id, type] of [['graphic-add-host', 'host'], ['graphic-add-switch', 'switch']]) {
-    const button = document.getElementById(id);
-    button.style.color = NetworkNodeIcons.styles[type].color;
-    NetworkNodeIcons.applyAdd(button.querySelector('svg'), type);
-  }
   refreshResourceMetrics();
   setInterval(refreshResourceMetrics, 2000);
   updateSwitchConsoleToggle();

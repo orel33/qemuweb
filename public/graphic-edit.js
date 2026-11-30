@@ -1,29 +1,21 @@
-// Editing in the Graphic view: add a host or a switch where the canvas is clicked, connect a host
-// interface to a switch, remove a link. Connecting is pulling a cable from one node to the other (a host
-// and a switch, either way): drag from the plug of a card and release on the target, or click the plug (or
-// Connect, then a node) and click the target. The host's interface is taken at the end: the only free one,
-// else the one picked among the free ones. The network of a host changes only while it is stopped. It reuses the existing code and routes: the add dialogs
-// of the bottom toolbar, and PUT /api/nodes/:nodeId/config of the Host Settings dialog (a host's
-// interfaces are part of its configuration; the server assigns the switch port).
+// Editing in the Graphic view: connect a host interface to a switch, add an interface, remove a link
+// (nodes are added with the bottom toolbar and the card buttons). Connecting is pulling a cable from one
+// node to the other (a host and a switch, either way): drag from the plug of a card and release on the
+// target, or click the plug and click the target. The host's interface is taken at the end: the only free
+// one, else the one picked among the free ones. The network of a host changes only while it is stopped. It
+// reuses PUT /api/nodes/:nodeId/config of the Host Settings dialog (a host's interfaces are part of its
+// configuration; the server assigns the switch port).
 import {machines} from './state.js';
 import {jsonRequest, nodeUrl, requestJson} from './api.js';
 import {canWrite} from './observe.js';
 import {openCaptureDialog} from './capture-dialog.js';
 import {scheduleSessionSync} from './nodes.js';
 import {renderTabs, selectGraphicNode, showStatusError} from './workspace.js';
-import {graphicCanvas, graphicGraph, graphicLinkStyle, renderGraphic, screenPoint, selectedGraphicLink, selectGraphicLink, setGraphicPosition} from './graphic-view.js';
+import {graphicCanvas, graphicGraph, graphicLinkStyle, screenPoint, selectedGraphicLink, selectGraphicLink} from './graphic-view.js';
 
 const MAX_INTERFACES = 4;
-const addHostButton = document.getElementById('graphic-add-host');
-const addSwitchButton = document.getElementById('graphic-add-switch');
-const connectButton = document.getElementById('graphic-connect');
-const createDialog = document.getElementById('create-dialog');
-const hostDialog = document.getElementById('qemu-options-panel');
 
-// null, 'host' / 'switch' (the next click on the background adds one there) or 'connect'.
-let mode = null;
-let source = null; // connect mode: the node the cable comes from, once chosen
-let placement = null; // {point, known}: where the node being created goes
+let source = null;    // the node of the cable being pulled, or null
 let pointer = null;   // where the free end of the cable is, in canvas pixels
 let aim = null;       // the valid target under it
 let pressed = null;   // {x, y, pointerId}: the button pressed on a plug, a cable being dragged if it moves
@@ -62,27 +54,16 @@ function dropCable() {
   picking = false;
 }
 
+// Drops the cable being pulled, if any, and closes the popover.
 export function cancelEditMode() {
-  mode = null;
   dropCable();
   popover.hidden = true;
-  refreshEditTools();
-}
-
-function setMode(next) {
-  mode = mode === next ? null : next;
-  dropCable();
-  popover.hidden = true;
-  selectGraphicLink(null);
   refreshEditTools();
 }
 
 function hintText() {
-  if (mode === 'host' || mode === 'switch') return `Click where the new ${mode} goes (Esc to cancel).`;
-  if (mode !== 'connect') return '';
-  if (picking) return '';
-  if (source) return `Pull the cable from ${nameOf(source)} to a ${machines.get(source)?.kind === 'switch' ? 'host' : 'switch'} (Esc to cancel).`;
-  return 'Click or drag from a host or a switch to pull a cable (Esc to cancel).';
+  if (!source || picking) return '';
+  return `Pull the cable from ${nameOf(source)} to a ${machines.get(source)?.kind === 'switch' ? 'host' : 'switch'} (Esc to cancel).`;
 }
 
 // A short message in place of the hint: why a cable was not plugged.
@@ -232,40 +213,25 @@ export function addInterface(hostId) {
   if (host) return setInterface(hostId, (host.interfaces || []).length, null);
 }
 
-// The plug button of a card (also from the keyboard): the Connect tool with a cable out of that node.
+// The plug button of a card (also from the keyboard): takes a cable out of that node.
 export function startConnectFrom(nodeId) {
   cancelEditMode();
-  setMode('connect');
+  selectGraphicLink(null);
   source = nodeId;
   refreshEditTools();
 }
 
-// Called by the Graphic view for a click on a node (`nodeId`) or on the background (`point`, in
-// world coordinates). Returns true when an editing mode used the click.
-export function handleEditClick({nodeId, point}) {
-  if (mode === 'host' || mode === 'switch') {
-    if (!point) return false;
-    const kind = mode;
-    placement = {point, known: new Set(machines.keys())};
-    cancelEditMode();
-    document.getElementById(kind === 'host' ? 'new-host' : 'new-switch').click();
-    return true;
-  }
-  if (mode !== 'connect') return false;
+// Called by the Graphic view for a click on a node (`nodeId`) or on the background. Returns true when
+// the cable being pulled used the click.
+export function handleEditClick({nodeId}) {
+  if (!source) return false;
   // A click on the background drops the cable.
-  if (!nodeId) { if (source) cancelEditMode(); return true; }
+  if (!nodeId) { cancelEditMode(); return true; }
   const machine = machines.get(nodeId);
   if (!machine) return true;
   popover.hidden = true;
   picking = false;
-  if (!source) {
-    const refusal = machine.kind === 'switch' ? '' : plugRefusal(machine);
-    if (refusal) { cancelEditMode(); flash(refusal); return true; }
-    source = nodeId;
-    refreshEditTools();
-    return true;
-  }
-  if (nodeId === source) return true;
+  if (nodeId === source) { refreshEditTools(); return true; }
   const from = machines.get(source);
   if (!from) { cancelEditMode(); return true; }
   if ((from.kind === 'switch') === (machine.kind === 'switch')) { flash('A cable links a host to a switch.'); return true; }
@@ -282,7 +248,7 @@ function pressOnCard(event) {
   const button = node && event.target.closest('.node-action');
   if (!button) return;
   const id = node.dataset.nodeId;
-  const plugging = mode === 'connect' && source && !picking && validTarget(id);
+  const plugging = !!source && !picking && validTarget(id);
   if (!plugging && (button.dataset.action !== 'plug' || button.dataset.blocked || !canWrite())) return;
   event.preventDefault();
   event.stopPropagation();
@@ -307,25 +273,14 @@ function releaseCable(event) {
   if (!picking) cancelEditMode();
 }
 
-// Called after each drawing: tool states, hint, link popover, and the position of a node just
-// created from a click.
+// Called after each drawing: the hint, the cable and the popover of a selected link.
 export function refreshEditTools() {
-  if (placement) {
-    const created = [...machines.keys()].find(id => !placement.known.has(id));
-    if (created) { setGraphicPosition(created, placement.point); placement = null; renderGraphic(); return; }
-  }
-  const unavailable = id => document.getElementById(id).disabled;
-  addHostButton.disabled = unavailable('new-host');
-  addSwitchButton.disabled = unavailable('new-switch');
-  connectButton.disabled = !graphicGraph?.hosts || !graphicGraph?.switches;
-  for (const [button, name] of [[addHostButton, 'host'], [addSwitchButton, 'switch'], [connectButton, 'connect']]) button.setAttribute('aria-pressed', String(mode === name));
-  graphicCanvas.dataset.mode = mode || '';
   hint.textContent = notice || hintText();
   hint.hidden = !hint.textContent;
   drawCable();
   const id = selectedGraphicLink();
   const link = id && graphicGraph?.links.find(item => `${item.hostId}:${item.nicIndex}` === id);
-  if (mode || !link || !canWrite()) { if (popover.dataset.kind === 'link') popover.hidden = true; return; }
+  if (source || !link || !canWrite()) { if (popover.dataset.kind === 'link') popover.hidden = true; return; }
   const portText = link.port == null ? '' : ` port ${link.port}`;
   showPopover('link', link.mid.x, link.mid.y, `${nameOf(link.hostId)} eth${link.nicIndex} ↔ ${nameOf(link.switchId)}${portText}`, [
     {label: 'Capture…', capture: true, run: () => openCaptureDialog(link.hostId, {index: link.nicIndex})},
@@ -337,14 +292,9 @@ export function initGraphicEdit() {
   graphicCanvas.append(wire, hint, popover);
   graphicCanvas.addEventListener('pointerdown', pressOnCard, true);
   graphicCanvas.addEventListener('click', event => { if (skipClick && event.detail) { skipClick = false; event.stopImmediatePropagation(); } }, true);
-  document.addEventListener('pointermove', event => { if (mode === 'connect' && source && !picking) pullTo(event); });
+  document.addEventListener('pointermove', event => { if (source && !picking) pullTo(event); });
   document.addEventListener('pointerup', releaseCable);
   document.addEventListener('pointercancel', event => { if (pressed?.pointerId === event.pointerId) cancelEditMode(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && mode === 'connect') cancelEditMode(); });
-  addHostButton.addEventListener('click', () => setMode('host'));
-  addSwitchButton.addEventListener('click', () => setMode('switch'));
-  connectButton.addEventListener('click', () => setMode('connect'));
-  // A placement waits for the node its dialog creates; a dialog closed without one ends it.
-  for (const dialog of [createDialog, hostDialog]) dialog.addEventListener('close', () => { placement = null; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && source) cancelEditMode(); });
   popover.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); cancelEditMode(); selectGraphicLink(null); } });
 }

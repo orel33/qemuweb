@@ -155,8 +155,8 @@ function publishPosition(nodeId, {x, y}, final) {
   else if (positionTimer === null) positionTimer = setTimeout(sendPosition, PUBLISH_INTERVAL);
 }
 
-// The place of a node created in the Graphic view (graphic-edit.js), kept like a dropped node.
-export function setGraphicPosition(id, position) {
+// The place given to a node by this page (a new one, or one pinned where it shows), kept like a dropped node.
+function setGraphicPosition(id, position) {
   graphicPositions.set(id, position);
   publishPosition(id, position, true);
 }
@@ -490,7 +490,7 @@ export function initGraphicView() {
     if (drag) { if (event.pointerId === drag.pointerId) moveDrag(event); return; }
     const node = findNode(event.target.closest?.('.topology-node')?.dataset.nodeId);
     // Over a button, its own hint shows instead of the details of the node.
-    if (node && event.pointerType !== 'touch' && !event.target.closest('.node-action') && graphicCanvas.dataset.mode !== 'connect') showTooltip(node, event); else hideTooltip();
+    if (node && event.pointerType !== 'touch' && !event.target.closest('.node-action') && graphicCanvas.dataset.cable !== 'true') showTooltip(node, event); else hideTooltip();
   });
   graphicCanvas.addEventListener('pointerleave', hideTooltip);
   graphicCanvas.addEventListener('click', event => {

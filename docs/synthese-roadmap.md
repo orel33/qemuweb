@@ -95,7 +95,7 @@ De la version 0.9.9 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [
 | ADM04 | **Fait (0.9.8).** Onglet Runners de la page d'administration : état d'un runner choisi (processus du runner, sessions et nœuds avec pid, mémoire et CPU, totaux), mesuré par le runner lui-même, donc aussi pour un runner distant | 3 |
 | GRA02 | **Fait.** Plusieurs consoles flottantes dans la vue graphique (jusqu'à 12, une par nœud), suivies par Follow ; la vue Terminals n'est pas modifiée | 3 |
 | GRA03 | Points restants de la vue graphique : zoom au pincement, invite du shell, tooltips | 2 |
-| GRA04 | Relier deux nœuds en glissant d'une prise à l'autre dans la vue graphique | 3 |
+| GRA04 | **Fait.** Relier un hôte et un switch en tirant un câble depuis la prise d'une carte ; le réseau d'un hôte ne change qu'à l'arrêt ; les boutons Host, Switch et Connect du haut du graphe sont supprimés | 3 |
 | BUGS01 (BUG06, BUG07, TOD04) | **Fait.** Trois petites corrections : catalogue illisible, message de `start.sh`, infobulle d'un contrôle désactivé | 1 |
 | CTL01 | **Fait.** Suivi et contrôle complétés : la console flottante suit la vue (corrigé), l'admin qui a le contrôle peut tout faire comme l'utilisateur | 2 |
 | CTL02 | **Fait (0.9.8).** Suite de CTL01 : la position et la taille de la console flottante sont suivies, elle reste ouverte au retour dans la vue graphique, l'utilisateur voit qu'un admin l'observe, bannière de contrôle courte | 2 |

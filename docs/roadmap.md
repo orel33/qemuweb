@@ -786,22 +786,11 @@ personal runner and any guest access exist only for trusted users.
   brings one to the front, each moved, resized and closed on its own. They have panes of their own, so the Terminals
   view is left as it is. Their order, geometry and view are part of the view state (`windows`): Follow and control show
   them, and a reload restores them. A narrow screen shows the front one full screen, with a list of the open ones.
-- [ ] **GRA04** (M) Connecting nodes by dragging, in the Graphic view. Today the **Connect** tool needs two clicks in a
-  fixed order (a host, then a switch, or the reverse; `public/graphic-edit.js`), and a link is removed from a popover.
-  Wanted: a **socket (plug) symbol on every node**; press it on the source node and **drag onto the target node** to make
-  the connection, with a line following the pointer and the valid targets highlighted; release elsewhere or `Esc`
-  cancels. To settle:
-  - which interface of a host is used when it has several (the first free one, or a new one added automatically; today
-    a host has up to 4 NICs, and the number of NICs is a host setting);
-  - which pairs are valid (host to switch both ways; a host to a host or a switch to a switch is refused with a hint,
-    unless the model gains such links);
-  - dropping on an already connected interface (replace or refuse), and dropping on empty canvas (nothing, or add a
-    node there);
-  - touch: a drag with one finger must not conflict with panning (the plug is a handle that starts the connection);
-  - whether the **Connect** button stays as a fallback, and a drag from the plug of a connected interface to detach or
-    move a link (this would also remove the need to open Host Settings to delete the interface itself, see GRA03).
-  Unit tests for the pure part (which interface, which pairs); the pointer interaction is checked by hand on desktop
-  and at phone width.
+- [x] **GRA04** (M) Delivered: a cable is pulled from the plug of a card (host or switch) to its target, by dragging or
+  by two clicks, drawn like the links. The host's only free interface is taken, else one is picked among the free
+  ones. The network of a host changes only while it is stopped. The toolbar buttons Host, Switch and Connect of the
+  Graphic view are gone: nodes are added with the bottom toolbar. Left for GRA03: detaching or moving a link by
+  dragging.
 - [x] **GRA05** (S) Delivered: rectilinear links in the Graphic view. A button next to the zoom buttons switches the links between the
   current Bézier curves and **rectilinear polylines** (horizontal and vertical segments only, one or two bends, the
   usual network-diagram look). A display preference of this browser, kept in `localStorage`, curves by default; it does not
@@ -825,7 +814,7 @@ personal runner and any guest access exist only for trusted users.
 - [ ] A user never creates a session by hand; one action resets it; the toolbar groups Session, Nodes and View
   actions; Edit and Run modes enable different controls.
 - [ ] The Admin page shows one section at a time in tabs, keeps the tab in the URL and polls only the visible one.
-- [ ] Two nodes are connected by dragging from one's socket onto the other, and the result matches the Connect tool.
+- [x] Two nodes are connected by dragging from one's socket onto the other.
 - [ ] The manual checks of the Graphic view all pass, on a desktop browser and at phone width.
 
 ## After 1.0.0
