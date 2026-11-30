@@ -12,11 +12,11 @@
 // So is the link style (linkStyle, below).
 import {graphicLinksKey, machines, store} from './state.js';
 import {fitTerminals} from './terminal.js';
-import {closeLayoutMenu, selectMachine, viewChanged, workspace} from './workspace.js';
+import {closeLayoutMenu, restoreTerminalSelection, selectGraphicNode, viewChanged, workspace} from './workspace.js';
 import {canWrite, viewDriver} from './observe.js';
 import {emitOnSession} from './socket.js';
 import {onCapturesChanged, recordingOf} from './captures.js';
-import {hideFloatingConsole, openFloatingConsole, refreshFloatingConsole, showFloatingConsole} from './graphic-console.js';
+import {focusConsoleWindow, frontWindowNode, hideFloatingConsole, openFloatingConsole, refreshFloatingConsole, showFloatingConsole} from './graphic-console.js';
 import {cancelEditMode, handleEditClick, refreshEditTools} from './graphic-edit.js';
 
 const graphicWorkspace = document.getElementById('graphic-workspace');
@@ -295,7 +295,7 @@ function findNode(id) { return graphicGraph?.nodes.find(node => node.id === id);
 function selectNode(id) {
   if (viewDriver()) return false;
   selectedLink = null;
-  selectMachine(id);
+  selectGraphicNode(id);
   return true;
 }
 
@@ -315,7 +315,7 @@ function finishDrag(event) {
     const now = performance.now();
     const double = lastTap.id === finished.id && now - lastTap.time < DOUBLE_CLICK_MS;
     lastTap = double ? {id: null, time: 0} : {id: finished.id, time: now};
-    if (double) { if (selectNode(finished.id)) openFloatingConsole(); }
+    if (double) { if (selectNode(finished.id)) openFloatingConsole(finished.id); }
     else selectNode(finished.id);
   } else if (finished.type === 'link' && !finished.moved) {
     selectGraphicLink(selectedLink === finished.id ? null : finished.id);
@@ -402,9 +402,10 @@ function showTooltip(node, event) {
 // ---- Views -----------------------------------------------------------------------------------
 export function setGraphicView(visible) {
   closeLayoutMenu();
-  // The floating console stays open across the Terminals view: hidden now, shown again with the
+  // The floating consoles stay open across the Terminals view: hidden now, shown again with the
   // Graphic view (public/graphic-console.js).
   hideFloatingConsole();
+  const leaving = store.graphicVisible && !visible;
   store.graphicVisible = visible;
   document.body.dataset.view = visible ? 'graphic' : 'terminals';
   workspace.hidden = visible;
@@ -417,6 +418,9 @@ export function setGraphicView(visible) {
   graphicToggle.title = label;
   if (visible) { renderGraphic(); showFloatingConsole(); }
   else requestAnimationFrame(fitTerminals);
+  if (leaving) restoreTerminalSelection();
+  // The front console takes the selection back.
+  else if (visible && frontWindowNode()) focusConsoleWindow(frontWindowNode());
   viewChanged();
 }
 
@@ -448,7 +452,7 @@ export function initGraphicView() {
     const nodeElement = event.target.closest?.('.topology-node');
     if (nodeElement && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
-      if (selectNode(nodeElement.dataset.nodeId) && event.key === 'Enter') openFloatingConsole();
+      if (selectNode(nodeElement.dataset.nodeId) && event.key === 'Enter') openFloatingConsole(nodeElement.dataset.nodeId);
     } else if (event.key === 'Escape') { hideTooltip(); cancelEditMode(); if (selectedLink) selectGraphicLink(null); }
     else if ((event.target === graphicCanvas || nodeElement) && !viewDriver()) {
       if (event.key === '+' || event.key === '=') zoomCentered(1.25);

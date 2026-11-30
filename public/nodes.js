@@ -2,8 +2,8 @@
 import {generalSettings, machines, store} from './state.js';
 import {jsonRequest, nodeUrl, requestJson} from './api.js';
 import {createWithNewIds, newNodeId as newId} from './node-ids.js';
-import {isConsoleView, panes, selectPaneConsole, syncConsoleScroll} from './terminal.js';
-import {activeMachine, consoleSessions, renderTabs, restoreSavedView, resetSessionButton, resumeAllButton, selectMachine, showPage, showStatusError, stopAllButton, updateControls} from './workspace.js';
+import {isConsoleView, selectPaneConsole, syncConsoleScroll} from './terminal.js';
+import {activeMachine, activePane, consoleSessions, renderTabs, restoreSavedView, resetSessionButton, resumeAllButton, selectMachine, showPage, showStatusError, stopAllButton, terminalSelection, updateControls} from './workspace.js';
 import {imageSelect} from './node-dialogs.js';
 import {qemuOptionsPanel, renderQemuOptions, settingsMachine} from './host-settings.js';
 import {generalSettingsError, namingSchemeSelect, showGeneralSettings} from './general-settings.js';
@@ -153,9 +153,11 @@ export async function syncSessionsFromServer() {
     const currentIds = new Set(current.map(session => session.id));
     for (const id of machines.keys()) if (!currentIds.has(id)) machines.delete(id);
     for (const session of current) mergeSession(session);
-    const index = consoleSessions().findIndex(machine => machine.id === store.activeId);
+    // In the Graphic view, the Terminals page follows its own selection, not the node selected there.
+    const anchor = store.graphicVisible ? terminalSelection() : store.activeId;
+    const index = consoleSessions().findIndex(machine => machine.id === anchor);
     if (index >= 0) store.pageIndex = Math.floor(index / store.layoutSize);
-    showPage(index >= 0 ? store.activeId : null);
+    showPage(index >= 0 ? anchor : null);
     refollow();
   } catch (error) { showStatusError(error.message); }
 }
@@ -163,14 +165,17 @@ export async function syncSessionsFromServer() {
 export async function startActiveMachine() {
   const machine = activeMachine();
   if (!machine || machine.running || machine.busy) return;
-  const pane = panes[store.activePaneIndex];
+  // None when the node is selected in the Graphic view without a console.
+  const pane = activePane();
   if (machine.kind === 'switch') {
     machine.busy = true; machine.operation = 'starting'; machine.error = null; updateControls();
     try {
       await requestJson(nodeUrl(machine.id, 'start'), {method: 'POST'}, 'Cannot start switch');
       machine.running = true; machine.hasLaunched = true;
-      pane.socket.emit('terminal-resize', {id: machine.id, cols: pane.terminal.cols, rows: pane.terminal.rows});
-      pane.terminal.focus();
+      if (pane) {
+        pane.socket.emit('terminal-resize', {id: machine.id, cols: pane.terminal.cols, rows: pane.terminal.rows});
+        pane.terminal.focus();
+      }
     } catch (error) { machine.error = error.message; machine.message = error.message; }
     finally { machine.busy = false; updateControls(); renderTabs(); }
     return;
@@ -185,7 +190,7 @@ export async function startActiveMachine() {
   updateControls();
   renderQemuOptions();
   renderTabs();
-  if (isConsoleView(pane.view)) {
+  if (pane && isConsoleView(pane.view)) {
     pane.replaying = true;
     pane.replayPending = '';
     pane.terminal.reset();
@@ -193,7 +198,7 @@ export async function startActiveMachine() {
     pane.terminal.write(`${machine.hasLaunched ? 'Resuming' : 'Starting'} ${machine.imageId} (${machine.osHint})…\r\n`, () => syncConsoleScroll(pane));
   }
   try {
-    await new Promise((resolve, reject) => {
+    if (pane) await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Console connection unavailable.')), 5000);
       selectPaneConsole(pane, result => { clearTimeout(timeout); if (result && result.error) reject(new Error(result.error)); else resolve(); });
     });
@@ -210,7 +215,7 @@ export async function startActiveMachine() {
     machine.running = true;
     scheduleSessionSync();
     renderQemuOptions();
-    if (isConsoleView(pane.view)) pane.terminal.focus();
+    if (pane && isConsoleView(pane.view)) pane.terminal.focus();
   } catch (error) {
     machine.running = false;
     machine.message = error.message;

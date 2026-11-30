@@ -1,69 +1,73 @@
-// Floating console of the Graphic view. It is not a new terminal: the console workspace of the
-// Terminals view is shown over the graph as a movable, resizable window that displays only the
-// selected node's pane. The pane is the normal one (xterm, socket, view menu, actions, read-only
-// for an observer without control), and the layout saved per user is not touched.
-// Whether it is open and its geometry are part of the view state (public/view-state.js,
-// floating and geometry), so a follower shows it where the driver put it. Open means "shown
-// whenever the Graphic view shows": the Terminals view hides it and coming back shows it again.
-// The geometry is kept as fractions of the Graphic view (browsers differ in size) and turned into
-// pixels on each page. Its close button, moving and resizing are view controls: a page whose view
-// is driven by the other side (body[data-view-driven]) cannot use them.
+// Floating consoles of the Graphic view: one window per node, at most ViewState.MAX_WINDOWS. Each has
+// its own console pane (terminal.js addPane: xterm, socket, view menu, actions, read-only for an
+// observer without control); the panes of the Terminals view and its layout are not touched.
+// The windows are part of the view state (public/view-state.js, windows: node, view and geometry,
+// back to front), so a follower shows them where the driver put them. They show whenever the Graphic
+// view shows: the Terminals view hides them and coming back shows them again. A geometry is kept as
+// fractions of the Graphic view (browsers differ in size) and turned into pixels on each page. Closing,
+// moving, resizing, raising and switching are view controls: a page whose view is driven by the other
+// side (body[data-view-driven]) cannot use them. A narrow screen shows the front window alone, full
+// screen, with a list of the open ones in its bar.
 import {machines, store} from './state.js';
-import {fitTerminals, panes} from './terminal.js';
-import {viewChanged, workspace} from './workspace.js';
+import {addPane, fitTerminal, removePane, setPaneView, usablePaneView} from './terminal.js';
+import {selectGraphicNode, viewChanged} from './workspace.js';
+import {attachPaneSocket} from './socket.js';
+import {markDisabledControls} from './observe.js';
 
-const bar = document.getElementById('floating-console-bar');
-const barTitle = document.getElementById('floating-console-title');
-const closeButton = document.getElementById('floating-console-close');
+const layer = document.getElementById('floating-windows');
+const notice = document.getElementById('floating-windows-notice');
+const template = document.getElementById('floating-window-template');
 const graphicArea = document.getElementById('graphic-workspace');
-// Published at most every PUBLISH_INTERVAL ms while the window moves or is resized, and once
+const narrow = window.matchMedia('(max-width: 640px)');
+// Published at most every PUBLISH_INTERVAL ms while a window moves or is resized, and once
 // more at the end of a move.
 const PUBLISH_INTERVAL = 250;
-let open = false;      // the window is wanted (view state floating), shown in the Graphic view only
-let frame = null;      // its geometry (view state geometry), null for the default one
-let applied = null;    // the size in pixels this page last gave the window, to tell a user resize apart
-let origin = null;
-let moving = null;
+// New windows are shifted from one another, over CASCADE_SLOTS places.
+const CASCADE_STEP = 28;
+const CASCADE_SLOTS = 8;
+const windows = [];    // back to front: {node, geometry, element, bar, title, switcher, pane, applied, origin, moving, observer}
 let publishTimer = null;
+let noticeTimer = null;
 
-const isShown = () => workspace.dataset.floating === 'true';
+const isShown = () => !layer.hidden;
 const viewDriven = () => document.body.dataset.viewDriven === 'true';
-export const floatingConsoleOpen = () => open;
-export const floatingGeometry = () => frame;
+const windowOf = nodeId => windows.find(item => item.node === nodeId);
+
+// The open windows as the view state holds them.
+export const floatingWindows = () => windows.map(item => ({node: item.node, view: item.pane.view, geometry: item.geometry}));
+// The console pane of a node's window, or null.
+export const consoleWindowPane = nodeId => windowOf(nodeId)?.pane || null;
+export const frontWindowNode = () => windows.at(-1)?.node || null;
 
 const viewport = () => ({width: window.innerWidth, height: window.innerHeight});
-const windowPixels = () => ({left: workspace.offsetLeft, top: workspace.offsetTop, width: workspace.offsetWidth, height: workspace.offsetHeight});
+const windowPixels = item => ({left: item.element.offsetLeft, top: item.element.offsetTop, width: item.element.offsetWidth, height: item.element.offsetHeight});
 
-function setPixels({width, height, left, top}) {
-  workspace.style.width = `${width}px`;
-  workspace.style.height = `${height}px`;
-  workspace.style.left = `${left}px`;
-  workspace.style.top = `${top}px`;
-  applied = {width, height};
+function setPixels(item, {width, height, left, top}) {
+  Object.assign(item.element.style, {width: `${width}px`, height: `${height}px`, left: `${left}px`, top: `${top}px`});
+  item.applied = {width, height};
 }
 
-// The window geometry is inline style on the console workspace: it must not outlive the window, or the
-// Terminals view would keep the size of the floating window.
-function clearGeometry() {
-  for (const property of ['width', 'height', 'left', 'top']) workspace.style.removeProperty(property);
-  applied = null;
-}
-
-// Gives the window its geometry (the default one when none was set), inside this viewport.
-function applyFrame() {
-  if (frame) setPixels(ViewState.geometryPixels(frame, graphicArea.getBoundingClientRect(), viewport()));
+// Puts a window at its geometry, inside this viewport. One never placed takes the next place of the
+// cascade, which becomes its geometry.
+function place(item) {
+  if (!isShown()) return;
+  const area = graphicArea.getBoundingClientRect();
+  if (item.geometry) setPixels(item, ViewState.geometryPixels(item.geometry, area, viewport()));
   else {
-    const width = Math.min(780, window.innerWidth - 16);
-    const height = Math.min(480, Math.round(window.innerHeight * 0.62));
-    setPixels(ViewState.geometryPixels({left: 0, top: 0, width: 1, height: 1}, {left: window.innerWidth - width - 20, top: window.innerHeight - height - 84, width, height}, viewport()));
+    const width = Math.min(680, window.innerWidth - 16);
+    const height = Math.min(420, Math.round(window.innerHeight * 0.55));
+    const shift = CASCADE_STEP * (windows.indexOf(item) % CASCADE_SLOTS);
+    setPixels(item, ViewState.geometryPixels({left: 0, top: 0, width: 1, height: 1},
+      {left: window.innerWidth - width - 20 - shift, top: window.innerHeight - height - 84 - shift, width, height}, viewport()));
+    if (!narrow.matches) item.geometry = ViewState.geometryFraction(windowPixels(item), area);
   }
-  requestAnimationFrame(() => fitTerminals());
+  requestAnimationFrame(() => fitTerminal(item.pane));
 }
 
-// The driver moved or resized the window: its geometry relative to the Graphic view, published
+// The driver moved or resized a window: its geometry relative to the Graphic view, published
 // throttled (publishNow ends a move).
-function frameChanged() {
-  frame = ViewState.geometryFraction(windowPixels(), graphicArea.getBoundingClientRect()) || frame;
+function frameChanged(item) {
+  item.geometry = ViewState.geometryFraction(windowPixels(item), graphicArea.getBoundingClientRect()) || item.geometry;
   if (publishTimer === null) publishTimer = setTimeout(publishNow, PUBLISH_INTERVAL);
 }
 function publishNow() {
@@ -72,108 +76,200 @@ function publishNow() {
   viewChanged();
 }
 
-function show() {
-  workspace.dataset.floating = 'true';
-  workspace.hidden = false;
-  bar.hidden = false;
-  workspace.setAttribute('role', 'group');
-  workspace.setAttribute('aria-label', 'Floating console');
-  applyFrame();
+// The stacking order, and which window is in front.
+function stack() {
+  windows.forEach((item, index) => {
+    const front = index === windows.length - 1;
+    item.element.style.zIndex = String(30 + index);
+    item.element.dataset.front = String(front);
+    item.pane.element.dataset.active = String(front);
+  });
+  refreshSwitchers();
 }
 
-// Hides the window without closing it (the Terminals view), or after closing it.
-function hide() {
-  if (!isShown()) return;
-  moving = null;
-  delete workspace.dataset.floating;
-  clearGeometry();
-  workspace.removeAttribute('role');
-  workspace.removeAttribute('aria-label');
-  bar.hidden = true;
-  workspace.hidden = store.graphicVisible;
-  requestAnimationFrame(() => fitTerminals());   // the panes get the whole workspace back
-}
-
-// Opens the floating console on the selected node (the caller selected it). focus: false when a
-// received view opens it. Outside the Graphic view it is only marked open.
-export function openFloatingConsole({focus = true} = {}) {
-  if (!store.activeId || !machines.has(store.activeId)) return;
-  open = true;
-  if (store.graphicVisible && !isShown()) show();
-  refreshFloatingConsole();
-  if (isShown()) {
-    requestAnimationFrame(() => {
-      fitTerminals();
-      if (focus) panes[store.activePaneIndex]?.terminal.focus();
-    });
+// The titles, and the list of open consoles of a narrow screen (rebuilt only when it changes, so that
+// an open list stays open).
+function refreshSwitchers() {
+  const entries = windows.map(item => ({id: item.node, name: machines.get(item.node)?.hostname || item.node}))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const signature = JSON.stringify(entries);
+  for (const item of windows) {
+    const machine = machines.get(item.node);
+    if (!machine) continue;
+    item.title.textContent = `${machine.hostname} · ${machine.kind === 'switch' ? 'VDE switch' : machine.osHint}`;
+    item.element.setAttribute('aria-label', `Console of ${machine.hostname}`);
+    if (item.switcher.dataset.signature !== signature) {
+      item.switcher.replaceChildren(...entries.map(entry => new Option(entry.name, entry.id)));
+      item.switcher.dataset.signature = signature;
+    }
+    item.switcher.value = item.node;
   }
-  viewChanged();
 }
 
-export function closeFloatingConsole(returnFocus = false) {
-  if (!open) return;
-  const id = store.activeId;
-  open = false;
-  hide();
-  if (returnFocus && id) document.querySelector(`.topology-node[data-node-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
-  viewChanged();
+// Brings a window to the front (not on a driven page, which keeps the driver's order) and selects its node.
+export function focusConsoleWindow(nodeId) {
+  const item = windowOf(nodeId);
+  if (!item) return;
+  const raise = !viewDriven() && windows.at(-1) !== item;
+  if (!raise && store.activeId === nodeId) return;
+  if (raise) {
+    windows.splice(windows.indexOf(item), 1);
+    windows.push(item);
+    stack();
+  }
+  selectGraphicNode(nodeId);
 }
 
-// The Graphic view hides (hideFloatingConsole, before) or shows (showFloatingConsole, after it
-// is visible): the window goes with it and stays open. The caller publishes the view.
-export function hideFloatingConsole() { hide(); }
-export function showFloatingConsole() {
-  if (open && store.graphicVisible && !isShown()) { show(); refreshFloatingConsole(); }
+function createWindow(nodeId, geometry) {
+  const element = template.content.firstElementChild.cloneNode(true);
+  const pane = addPane({view: 'Floating console view', scroll: 'Scroll floating console'});
+  const item = {node: nodeId, geometry, element, pane, applied: null, origin: null, moving: null,
+    bar: element.querySelector('.floating-console-bar'), title: element.querySelector('.floating-console-title'),
+    switcher: element.querySelector('.floating-console-switch')};
+  pane.floating = true;
+  pane.machineId = nodeId;
+  pane.replaying = true;
+  pane.element.hidden = false;
+  element.append(pane.element);
+  layer.append(element);
+  windows.push(item);
+  attachPaneSocket(pane);
+  element.addEventListener('pointerdown', event => {
+    // The close button closes a window without bringing it to the front first.
+    if (!event.target.closest('.floating-console-close')) focusConsoleWindow(item.node);
+  });
+  element.querySelector('.floating-console-close').addEventListener('click', event => {
+    event.stopPropagation();
+    closeConsoleWindow(item.node, true);
+  });
+  item.switcher.addEventListener('change', () => {
+    const chosen = item.switcher.value;
+    item.switcher.value = item.node;
+    focusConsoleWindow(chosen);
+  });
+  attachMove(item);
+  // The resize handle of a window (CSS resize) has no event of its own: a size this page did
+  // not set is the driver resizing it. The last change is published by the trailing timer.
+  item.observer = new ResizeObserver(() => {
+    fitTerminal(pane);
+    if (!isShown() || !item.applied || viewDriven() || narrow.matches) return;
+    const {width, height} = windowPixels(item);
+    if (!width || (Math.abs(width - item.applied.width) <= 1 && Math.abs(height - item.applied.height) <= 1)) return;
+    item.applied = {width, height};
+    frameChanged(item);
+  });
+  item.observer.observe(element);
+  return item;
 }
 
-// A received or restored geometry (normalized, or null for the default one).
-export function setFloatingGeometry(geometry) {
-  frame = geometry;
-  if (isShown() && !moving) applyFrame();
-}
-
-// Keeps the window title on the selected node, and closes the window when no node is left.
-export function refreshFloatingConsole() {
-  if (!open) return;
-  const machine = store.activeId && machines.get(store.activeId);
-  if (!machine) { closeFloatingConsole(); return; }
-  if (isShown()) barTitle.textContent = `${machine.hostname} · ${machine.kind === 'switch' ? 'VDE switch' : machine.osHint}`;
-}
-
-export function initFloatingConsole() {
-  closeButton.addEventListener('click', () => closeFloatingConsole(true));
+function attachMove(item) {
+  const {bar, element} = item;
   bar.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || event.target.closest('button') || viewDriven()) return;
+    if (event.button !== 0 || event.target.closest('button, select') || viewDriven() || narrow.matches) return;
     event.preventDefault();
-    origin = {x: event.clientX, y: event.clientY, left: workspace.offsetLeft, top: workspace.offsetTop};
-    moving = event.pointerId;
+    item.origin = {x: event.clientX, y: event.clientY, left: element.offsetLeft, top: element.offsetTop};
+    item.moving = event.pointerId;
     bar.setPointerCapture(event.pointerId);
   });
   bar.addEventListener('pointermove', event => {
-    if (moving !== event.pointerId) return;
-    const maxLeft = Math.max(0, window.innerWidth - workspace.offsetWidth);
+    if (item.moving !== event.pointerId) return;
+    const maxLeft = Math.max(0, window.innerWidth - element.offsetWidth);
     const maxTop = Math.max(0, window.innerHeight - 48);
-    workspace.style.left = `${Math.max(0, Math.min(origin.left + event.clientX - origin.x, maxLeft))}px`;
-    workspace.style.top = `${Math.max(0, Math.min(origin.top + event.clientY - origin.y, maxTop))}px`;
-    frameChanged();
+    element.style.left = `${Math.max(0, Math.min(item.origin.left + event.clientX - item.origin.x, maxLeft))}px`;
+    element.style.top = `${Math.max(0, Math.min(item.origin.top + event.clientY - item.origin.y, maxTop))}px`;
+    frameChanged(item);
   });
   const stop = event => {
-    if (moving !== event.pointerId) return;
-    moving = null;
-    frameChanged();
+    if (item.moving !== event.pointerId) return;
+    item.moving = null;
+    frameChanged(item);
     publishNow();
   };
   bar.addEventListener('pointerup', stop);
   bar.addEventListener('pointercancel', stop);
-  // The resize handle of the window (CSS resize) has no event of its own: a size this page did
-  // not set is the driver resizing it. The last change is published by the trailing timer.
-  new ResizeObserver(() => {
-    if (!isShown() || !applied || viewDriven()) return;
-    const {width, height} = windowPixels();
-    if (Math.abs(width - applied.width) <= 1 && Math.abs(height - applied.height) <= 1) return;
-    applied = {width, height};
-    frameChanged();
-  }).observe(workspace);
-  // This browser window resized (a follower too): the same geometry in the new pixels, not published.
-  window.addEventListener('resize', () => { if (isShown()) applyFrame(); });
+}
+
+function destroyWindow(item) {
+  item.observer.disconnect();
+  removePane(item.pane);
+  item.element.remove();
+  windows.splice(windows.indexOf(item), 1);
+}
+
+function showNotice(text) {
+  notice.textContent = text;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 5000);
+}
+
+// Opens the console window of a node (the caller selected it), or brings it to the front.
+export function openFloatingConsole(nodeId = store.activeId) {
+  if (!nodeId || !machines.has(nodeId)) return;
+  let item = windowOf(nodeId);
+  if (!item) {
+    if (windows.length >= ViewState.MAX_WINDOWS) {
+      showNotice(`At most ${ViewState.MAX_WINDOWS} consoles can be open. Close one first.`);
+      return;
+    }
+    item = createWindow(nodeId, null);
+    stack();
+    place(item);
+    markDisabledControls();
+    selectGraphicNode(nodeId);
+  } else focusConsoleWindow(nodeId);
+  if (isShown()) requestAnimationFrame(() => { fitTerminal(item.pane); item.pane.terminal.focus(); });
+}
+
+export function closeConsoleWindow(nodeId, returnFocus = false) {
+  const item = windowOf(nodeId);
+  if (!item) return;
+  destroyWindow(item);
+  stack();
+  if (returnFocus) document.querySelector(`.topology-node[data-node-id="${CSS.escape(nodeId)}"]`)?.focus({preventScroll: true});
+  viewChanged();
+}
+
+// The Graphic view hides (hideFloatingConsole, before) or shows (showFloatingConsole, after it
+// is visible): the windows go with it and stay open. The caller publishes the view.
+export function hideFloatingConsole() { layer.hidden = true; }
+export function showFloatingConsole() {
+  if (!store.graphicVisible) return;
+  layer.hidden = false;
+  windows.forEach(place);
+  refreshSwitchers();
+}
+
+// A received or restored list (normalized, back to front): opens, closes, orders and places the
+// windows, without taking the focus.
+export function setFloatingWindows(list) {
+  for (const item of [...windows]) if (!list.some(entry => entry.node === item.node)) destroyWindow(item);
+  let created = false;
+  const ordered = list.filter(entry => machines.has(entry.node)).map(entry => {
+    let item = windowOf(entry.node);
+    if (!item) { item = createWindow(entry.node, entry.geometry); created = true; }
+    else if (item.moving === null) item.geometry = entry.geometry;
+    return {item, view: entry.view};
+  });
+  windows.splice(0, windows.length, ...ordered.map(({item}) => item));
+  stack();
+  for (const {item, view} of ordered) {
+    if (item.moving === null) place(item);
+    const shown = usablePaneView(item.pane, view);
+    if (item.pane.view !== shown) setPaneView(item.pane, shown, {focus: false});
+  }
+  if (created) markDisabledControls();
+}
+
+// Keeps the titles up to date, and closes the windows of the nodes that are gone.
+export function refreshFloatingConsole() {
+  const gone = windows.filter(item => !machines.has(item.node));
+  gone.forEach(destroyWindow);
+  if (gone.length) { stack(); viewChanged(); }
+  else refreshSwitchers();
+}
+
+export function initFloatingConsole() {
+  // This browser window resized (a follower too): the same geometries in the new pixels, not published.
+  window.addEventListener('resize', () => windows.forEach(place));
 }

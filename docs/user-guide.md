@@ -156,8 +156,8 @@ can:
   shows: the selected node, Terminals or Graphic, and the console layout (1
   terminal, 2 side by side or stacked, or 4; which node each pane shows, switch
   consoles, the view of each pane: Console ttyS0/ttyS1, Monitor or Log (an observer sees a followed Monitor as the console), and the
-  floating console of the Graphic view, open or closed on the same node, at the student's position and size relative to the
-  Graphic view, kept inside the admin's window; the admin cannot move or resize it meanwhile), and the admin's own view controls are
+  floating consoles of the Graphic view, the same ones in the same order, at the student's positions and sizes relative to the
+  Graphic view, kept inside the admin's window; the admin cannot move or resize them meanwhile), and the admin's own view controls are
   disabled, with the reason as their tooltip (one driver at a time); off, the admin navigates freely from the
   view shown. An observation tab never saves its layout in the admin's
   view settings. The target belongs to the tab: another tab can stay on the admin's
@@ -440,20 +440,22 @@ drawn for a host without an address or whose agent has not started yet (the firs
   Your own choice is remembered in this browser for your next visits (`localStorage`, key
   `qemuweb.graphic-links`, kept when you load a session); a style shown because you follow another view never
   replaces it.
-- **Select**: a click selects a node, like its tab in the Terminals view (the selected node is
-  highlighted and is the one the toolbar actions apply to).
-- **Console**: a double click (or Enter on a focused card) opens the node's console as a
-  floating window over the graph. It is the normal console pane (views, actions, font size);
-  an administrator observing a session sees it read-only, and **Take control** applies to it
-  as in the Terminals view. Whether it is open, its position and its size are part of the view:
-  **Follow** shows it on the observer's page where the student put it, and the student's page
-  does the same with the controlling admin's (the close button is then disabled, and the window
-  cannot be moved or resized). Position and size are kept relative to the Graphic view, so a
-  smaller browser shows the window at the same place, kept inside its window. Drag its title
-  bar to move it, its bottom right corner to resize it, and use the close button to dismiss it.
-  Going to the Terminals view hides it and coming back to Graphic shows it again, on the
-  selected node, at the same place. Opening a console selects the node, which can
-  change the page shown in the Terminals view.
+- **Select**: a click selects a node (highlighted; the toolbar actions apply to it). Selecting in the Graphic view
+  does not change the Terminals view, which keeps its layout, page and selection.
+- **Consoles**: a double click (or Enter on a focused card) opens the node's console in a floating window over the
+  graph. Open one for each node you need, **up to 12**; a double click on a node whose console is open brings it
+  to the front, as does a click in its window (the front one has a blue border and its node is selected). Each
+  window has the console pane of the Terminals view (its own view: Console, Monitor or Log; actions, font size).
+  Drag a title bar to move a window, its bottom right corner to resize it, and use its close button to dismiss it.
+  The Terminals view hides the windows and coming back shows them again; they are restored after a reload.
+  On a narrow screen (phone) the front console fills the screen: pick another open one in the list of its title
+  bar, or close it to return to the graph.
+- **Windows and observation**: the open windows, their order, positions, sizes and views are part of the view.
+  An administrator observing a session sees the consoles read-only, and **Take control** applies to them as in the
+  Terminals view. **Follow** shows the windows on the observer's page where the student put them, and the
+  student's page does the same with the controlling admin's (a driven window cannot be closed, moved, resized or
+  raised). Positions and sizes are relative to the Graphic view, so a smaller browser shows each window at the
+  same place, kept inside its own window.
 - **Edit** (greyed out when observing): **Host** and **Switch** add a node where you click next
   (the usual dialog opens first). **Connect** links a host interface to a switch: click a
   host, choose its interface (or a new one), then click a switch; clicking a switch first

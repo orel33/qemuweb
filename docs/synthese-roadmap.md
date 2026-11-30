@@ -93,7 +93,7 @@ De la version 0.9.9 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [
 | IDS01 | **Fait (0.9.8).** Identifiants de session et de nœud sur 8 caractères hexadécimaux (au lieu de 16), partout ; collisions traitées ; exemples réécrits ; archives et sessions des versions précédentes refusées | 2 |
 | ADM03 | **Fait (0.9.8).** Onglet Sessions de la page d'administration : colonne Runner (nom et ID du runner, `local`, « not placed ») et ID de session visible | 1 |
 | ADM04 | **Fait (0.9.8).** Onglet Runners de la page d'administration : état d'un runner choisi (processus du runner, sessions et nœuds avec pid, mémoire et CPU, totaux), mesuré par le runner lui-même, donc aussi pour un runner distant | 3 |
-| GRA02 | Plusieurs consoles flottantes dans la vue graphique | 3 |
+| GRA02 | **Fait.** Plusieurs consoles flottantes dans la vue graphique (jusqu'à 12, une par nœud), suivies par Follow ; la vue Terminals n'est pas modifiée | 3 |
 | GRA03 | Points restants de la vue graphique : zoom au pincement, invite du shell, tooltips | 2 |
 | GRA04 | Relier deux nœuds en glissant d'une prise à l'autre dans la vue graphique | 3 |
 | BUGS01 (BUG06, BUG07, TOD04) | **Fait.** Trois petites corrections : catalogue illisible, message de `start.sh`, infobulle d'un contrôle désactivé | 1 |

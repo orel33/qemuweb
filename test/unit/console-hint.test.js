@@ -22,7 +22,7 @@ test('the hint text explains the empty console', () => {
 
 test('every pane has a hidden hint that takes no pointer event and no selection', () => {
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  assert.equal(html.match(/<p class="terminal-hint" hidden><\/p>/g).length, 4);
+  assert.equal(html.match(/<p class="terminal-hint" hidden><\/p>/g).length, 1, 'in the pane template');
   assert.match(html, /<script src="\/console-hint\.js"><\/script>/);
   const css = fs.readFileSync(path.join(publicDir, 'css', 'app.css'), 'utf8');
   const rule = css.match(/^\.terminal-hint \{[^}]*\}/m)[0];

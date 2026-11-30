@@ -33,7 +33,7 @@ test('serial events go to the console room, other node events to the node room',
 
 test('every pane has a Console (ttyS1) view button, hidden until the host has a second console', () => {
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  assert.equal(html.match(/data-view="console2"[^>]*hidden/g).length, 4);
+  assert.equal(html.match(/data-view="console2"[^>]*hidden/g).length, 1, 'in the pane template');
   assert.match(html, /<script src="\/console-id\.js"><\/script>/);
   assert.match(html, /id="host-panel-console"/);
   assert.match(html, /id="host-tab-console"[^>]*>Console</);
@@ -53,7 +53,7 @@ test('the browser selects consoles by console ID and keeps one buffer per channe
   assert.match(terminal, /Console \(\$\{ConsoleId\.portName\(1\)\}\)/);
   assert.match(moduleSource('host-console-settings'), /Console socket \(\${second}\)/);
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  assert.equal(html.match(/aria-label="Console \(ttyS1\)" title="Console \(ttyS1\)"/g).length, 4);
+  assert.equal(html.match(/aria-label="Console \(ttyS1\)" title="Console \(ttyS1\)"/g).length, 1);
   assert.doesNotMatch(html, /Console 2/);
 });
 

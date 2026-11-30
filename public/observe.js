@@ -6,9 +6,9 @@
 // console input, clearing and resizing, unless they took control of the session: that admin then
 // does what the owner can (Reset session included), and the owner's page is read-only meanwhile.
 // The disabled controls below are a convenience, the server refusal is the protection.
-import {machines, store} from './state.js';
+import {machines} from './state.js';
 import {panes} from './terminal.js';
-import {applyView, closeLayoutMenu, showStatusError} from './workspace.js';
+import {activePane, applyView, closeLayoutMenu, showStatusError} from './workspace.js';
 import {syncSessionsFromServer} from './nodes.js';
 import {emitOnSession, publishView} from './socket.js';
 import {canWrite as writeAllowed, controlReason, followReason, observerBanner, ownerBanner, renderBannerParts, showReason, takeControlReason, viewReason} from './disabled-reason.js';
@@ -221,7 +221,7 @@ const shouldFollow = kind => ViewState.followsView(kind, followState());
 function followView(kind, mayRefresh) {
   const view = received[kind];
   if (!view || !shouldFollow(kind)) return;
-  if (mayRefresh && [view.active, ...view.panes].some(id => id && !machines.has(id))) {
+  if (mayRefresh && [view.active, ...view.panes, ...(Array.isArray(view.windows) ? view.windows.map(item => item?.node) : [])].some(id => id && !machines.has(id))) {
     syncSessionsFromServer();
     return;
   }
@@ -258,7 +258,7 @@ function toggleControl() {
     taking = false;
     renderControl();
     if (result?.error) { showStatusError(result.error); followView('owner', true); return; }
-    panes[store.activePaneIndex]?.terminal.focus();
+    activePane()?.terminal.focus();
   });
 }
 

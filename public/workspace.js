@@ -2,12 +2,12 @@
 import {machines, saveViewSettings, savedView, store} from './state.js';
 import {jsonRequest, nodeUrl} from './api.js';
 import {updateCaptureButton} from './capture-button.js';
-import {fitTerminal, fitTerminals, isConsoleView, panes, selectPaneConsole, setPaneView, updatePaneViewControls, usablePaneView} from './terminal.js';
+import {fitTerminal, fitTerminals, isConsoleView, panes, selectPaneConsole, setPaneView, terminalPanes, updatePaneViewControls, usablePaneView} from './terminal.js';
 import {closeMachine} from './nodes.js';
 import {createDialog, engineSelect, imageSelect} from './node-dialogs.js';
 import {renderQemuOptions} from './host-settings.js';
 import {graphicLinkPreference, graphicLinkStyle, graphicViewport, renderGraphic, setGraphicLinkStyle, setGraphicView, setGraphicViewport} from './graphic-view.js';
-import {closeFloatingConsole, floatingConsoleOpen, floatingGeometry, openFloatingConsole, setFloatingGeometry} from './graphic-console.js';
+import {consoleWindowPane, floatingWindows, focusConsoleWindow, setFloatingWindows} from './graphic-console.js';
 import {canWrite, controlChanged, markDisabledControls, observedLogin, observing} from './observe.js';
 import {publishView} from './socket.js';
 import {updateEngineSelect} from './engine-select.js';
@@ -32,6 +32,15 @@ const nextPage = document.getElementById('next-page');
 const pagePosition = document.getElementById('page-position');
 
 export function activeMachine() { return store.activeId ? machines.get(store.activeId) : null; }
+// The pane that shows the selected node in the current view, or null: in the Graphic view the node's
+// floating console, in the Terminals view the active pane.
+export function activePane() {
+  if (store.graphicVisible) return consoleWindowPane(store.activeId);
+  const pane = panes[store.activePaneIndex];
+  return pane && pane.machineId === store.activeId ? pane : null;
+}
+// The node of the active pane of the Terminals view: what the Graphic view leaves untouched.
+export const terminalSelection = () => panes[store.activePaneIndex]?.machineId || null;
 
 function updatePaneActionMenu(pane, machine) {
   pane.actionMenu.hidden = !machine;
@@ -104,7 +113,8 @@ function renderPaneTitles() {
       pane.sessionToggle.title = `Select another ${machine.kind === 'switch' ? 'switch' : 'host'}`;
       pane.sessionToggle.setAttribute('aria-label', `${title} · select another ${machine.kind === 'switch' ? 'switch' : 'host'}`);
     } else pane.sessionMenu.open = false;
-    pane.element.dataset.active = String(pane.index === store.activePaneIndex);
+    // A floating console marks the front window instead (graphic-console.js).
+    if (!pane.floating) pane.element.dataset.active = String(pane.index === store.activePaneIndex);
   }
   updatePaneViewControls();
   updatePaneStates();
@@ -157,7 +167,7 @@ function updateWorkspaceLayout() {
   toggleConsoleColumns.innerHTML = layoutIcon(current);
   toggleConsoleColumns.title = `Layout: ${current.label}`;
   toggleConsoleColumns.setAttribute('aria-label', toggleConsoleColumns.title);
-  for (const pane of panes) pane.element.hidden = pane.index >= store.layoutSize;
+  for (const pane of terminalPanes()) pane.element.hidden = pane.index >= store.layoutSize;
   const pages = Math.ceil(consoleSessions().length / store.layoutSize);
   previousPage.disabled = store.pageIndex === 0;
   nextPage.disabled = store.pageIndex >= pages - 1;
@@ -251,8 +261,8 @@ export function captureView() {
   return {mode: store.graphicVisible ? 'graphic' : 'terminals', layout: store.layout,
     panes: panes.slice(0, store.layoutSize).map(pane => pane.machineId || null),
     views: panes.slice(0, store.layoutSize).map(pane => (pane.machineId ? pane.view : 'console')),
-    switches: store.showSwitchConsoles, active: store.activeId || null, floating: floatingConsoleOpen(),
-    geometry: floatingGeometry(), viewport: graphicViewport(), linkStyle: graphicLinkStyle()};
+    switches: store.showSwitchConsoles, active: store.activeId || null, windows: floatingWindows(),
+    viewport: graphicViewport(), linkStyle: graphicLinkStyle()};
 }
 
 // Shows a view state (already normalized against this page's nodes; unknown nodes are left
@@ -276,18 +286,19 @@ export function applyView(view) {
       const shown = usablePaneView(pane, wanted);
       if (pane.machineId && pane.view !== shown) setPaneView(pane, shown);
     });
-    if (view.active && machines.has(view.active)) store.activeId = view.active;
-    // The floating console's geometry first, so that the mode or the opening shows it there.
-    setFloatingGeometry(view.geometry);
     // The pan and zoom of the Graphic view too (kept until it shows, when it is hidden).
     setGraphicViewport(view.viewport);
     // The link style is shown, not saved as this browser's preference (public/graphic-view.js).
     setGraphicLinkStyle(view.linkStyle);
     if ((view.mode === 'graphic') !== store.graphicVisible) setGraphicView(view.mode === 'graphic');
-    // After the mode (setGraphicView shows or hides it): open or closed on the active node, without
-    // taking the focus (a follower does not type; the controlling admin focuses it by clicking).
-    // Open in the Terminals view means shown when the Graphic view comes back.
-    if (view.floating) openFloatingConsole({focus: false}); else closeFloatingConsole();
+    // After the mode (setGraphicView shows or hides them): the floating consoles, in their order, without
+    // taking the focus (a follower does not type; the controlling admin focuses one by clicking).
+    // In the Terminals view they are shown when the Graphic view comes back.
+    setFloatingWindows(view.windows);
+    // Last: the selected node, which in the Graphic view need not be in a pane.
+    if (view.active && machines.has(view.active)) store.activeId = view.active;
+    renderTabs();
+    updateControls();
   } finally { applying = false; }
 }
 
@@ -315,9 +326,10 @@ export function restoreSavedView() {
 }
 
 function setPaneSessions(ids, activeIndex = 0) {
-  const before = panes.map(pane => pane.machineId);
-  panes.forEach((pane, index) => { pane.machineId = ids[index] || null; });
-  panes.forEach(pane => {
+  const own = terminalPanes();
+  const before = own.map(pane => pane.machineId);
+  own.forEach((pane, index) => { pane.machineId = ids[index] || null; });
+  own.forEach(pane => {
     if (before[pane.index] === pane.machineId) return;
     pane.actionMenu.open = false;
     pane.sessionMenu.open = false;
@@ -330,7 +342,8 @@ function setPaneSessions(ids, activeIndex = 0) {
     pane.terminal.reset();
   });
   store.activePaneIndex = activeIndex;
-  store.activeId = panes[activeIndex].machineId;
+  // In the Graphic view the selected node is chosen there and need not be in a pane.
+  if (!(store.graphicVisible && machines.has(store.activeId))) store.activeId = panes[activeIndex].machineId;
   if (store.activeId) workspaceError = null;
   updateWorkspaceLayout();
   renderTabs();
@@ -339,14 +352,14 @@ function setPaneSessions(ids, activeIndex = 0) {
   if (machine) {
     renderQemuOptions();
   }
-  panes.forEach(pane => {
+  own.forEach(pane => {
     if (!pane.machineId || before[pane.index] === pane.machineId) return;
     const nodeId = pane.machineId;
     selectPaneConsole(pane, result => {
       if (result?.error && pane.machineId === nodeId) showStatusError(result.error);
     });
   });
-  panes.forEach(pane => {
+  own.forEach(pane => {
     if (before[pane.index] && !pane.machineId) {
       pane.socket.emit('leave-node', pane.selectedConsoleId || before[pane.index]);
       pane.selectedConsoleId = null;
@@ -355,7 +368,9 @@ function setPaneSessions(ids, activeIndex = 0) {
   requestAnimationFrame(fitTerminals);
   viewChanged();
 }
-export function showPage(preferredId = null) {
+export function showPage(wantedId = null) {
+  // While the Graphic view shows, the Terminals view keeps its own selection.
+  const preferredId = store.graphicVisible ? terminalSelection() : wantedId;
   const sessions = consoleSessions();
   const pages = Math.ceil(sessions.length / store.layoutSize);
   store.pageIndex = Math.max(0, Math.min(store.pageIndex, Math.max(0, pages - 1)));
@@ -365,11 +380,17 @@ export function showPage(preferredId = null) {
   setPaneSessions(ids, activeIndex);
 }
 export function focusPane(index) {
+  const pane = panes.find(item => item.index === index);
+  if (!pane) return;
+  if (pane.floating) { focusConsoleWindow(pane.machineId); return; }
   store.activePaneIndex = index;
-  const pane = panes[index];
   store.activeId = pane.machineId;
-  panes.forEach(item => item.element.dataset.active = String(item.index === index));
+  terminalPanes().forEach(item => item.element.dataset.active = String(item.index === index));
   updateWorkspaceLayout();
+  selectionChanged();
+  requestAnimationFrame(() => fitTerminal(pane));
+}
+function selectionChanged() {
   tabs.querySelectorAll('.machine-tab').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.nodeId === store.activeId)));
   viewChanged();
   updateControls();
@@ -377,7 +398,20 @@ export function focusPane(index) {
   if (machine) {
     renderQemuOptions();
   }
-  requestAnimationFrame(() => fitTerminal(pane));
+}
+// Selects a node in the Graphic view: the Terminals view keeps its panes and page.
+export function selectGraphicNode(id) {
+  if (!machines.has(id)) return;
+  store.activeId = id;
+  selectionChanged();
+}
+// Back to the Terminals view: its active pane selects its node again.
+export function restoreTerminalSelection() {
+  store.activeId = terminalSelection();
+  renderTabs();
+  updateControls();
+  const machine = activeMachine();
+  if (machine) renderQemuOptions();
 }
 export function showStatusError(message) {
   const machine = activeMachine();
@@ -454,6 +488,7 @@ export function updateControls() {
 }
 
 export function selectMachine(id) {
+  if (store.graphicVisible) { selectGraphicNode(id); return; }
   const machine = machines.get(id);
   if (machine?.kind === 'switch' && !store.showSwitchConsoles) {
     store.showSwitchConsoles = true;

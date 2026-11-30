@@ -46,7 +46,11 @@ function socketConnectError(error) {
 // Whether the pane currently shows that console channel (view 'console' = 0, 'console2' = 1).
 const isChannelView = (pane, channel) => (pane.view === 'console' || pane.view === 'console2') && viewChannel(pane.view) === channel;
 
-function attachPaneSocket(pane) {
+// The same console may be shown by two panes (the Terminals view and a floating console), which share
+// the buffers of the node: only the first connected one adds the incoming text to them.
+const keepsConsole = (pane, id) => !panes.some(other => other.index < pane.index && other.selectedConsoleId === id && other.socket.connected);
+
+export function attachPaneSocket(pane) {
   const reselect = () => {
     if (!pane.machineId) return;
     const nodeId = pane.machineId;
@@ -98,8 +102,10 @@ function attachPaneSocket(pane) {
     const machine = machines.get(ConsoleId.baseNodeId(event.nodeId));
     if (!machine || pane.machineId !== machine.id) return;
     const channel = ConsoleId.consoleChannel(event.nodeId);
-    if (channel === 1) machine.serial2 = (machine.serial2 + event.data).slice(-262144);
-    else machine.serial = (machine.serial + event.data).slice(-262144);
+    if (keepsConsole(pane, event.nodeId)) {
+      if (channel === 1) machine.serial2 = (machine.serial2 + event.data).slice(-262144);
+      else machine.serial = (machine.serial + event.data).slice(-262144);
+    }
     updateConsoleHint(pane);
     if (!isChannelView(pane, channel)) return;
     if (pane.replaying) pane.replayPending += event.data;
