@@ -26,8 +26,8 @@
     {name: 'power', label: 'Play', kind: 'write-action'},
     {name: 'console', label: 'Open the console', kind: 'view-control', paths: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'm7 10 3 2.5L7 15', 'M13 15h4']},
     {name: 'settings', label: 'Host Settings', kind: 'write-action', symbol: 'pane-settings-icon'},
-    // A network port and a plus sign.
-    {name: 'add-nic', label: 'Add a network interface', kind: 'write-action', paths: ['M12 20H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3h2a1 1 0 0 1 1 1v2', 'M7 12v2', 'M11 12v2', 'M18 15v7', 'M14.5 18.5h7']},
+    // A network socket and a plus sign.
+    {name: 'add-nic', label: 'Add a network interface', kind: 'write-action', paths: ['M2 13h3v-3h6v3h3v8H2z', 'M6 17v1', 'M10 17v1', 'M18 3v9', 'M13.5 7.5h9']},
     {name: 'plug', label: 'Connect to a switch', kind: 'write-action', paths: ['M12 22v-5', 'M9 8V2', 'M15 8V2', 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z']}
   ];
 
@@ -35,7 +35,8 @@
     if (machine.error) return 'error';
     if (machine.busy) return machine.operation || 'starting';
     if (machine.running) return 'running';
-    return machine.hasLaunched ? 'stopped' : 'ready';
+    // A host without a working disk is new: it starts from its base image. A switch keeps nothing.
+    return machine.kind === 'switch' || machine.hasLaunched ? 'stopped' : 'new';
   }
 
   // ---- Default placement -------------------------------------------------------------------
@@ -422,7 +423,7 @@
     const offered = isSwitch ? HOST_ACTIONS.filter(action => SWITCH_ACTIONS.includes(action.name)) : HOST_ACTIONS;
     const actions = element('g', {class: 'node-actions'});
     const power = machine.running ? {label: 'Stop', symbol: 'pane-stop-icon', state: 'stop'}
-      : {label: machine.hasLaunched ? 'Resume' : 'Play', symbol: 'pane-play-icon', state: 'play'};
+      : {label: machine.hasLaunched && machine.kind !== 'switch' ? 'Resume' : 'Play', symbol: 'pane-play-icon', state: 'play'};
     offered.forEach((entry, index) => {
       const action = entry.name === 'power' ? {...entry, ...power}
         : entry.name === 'plug' && isSwitch ? {...entry, label: 'Connect a host'} : entry;

@@ -87,7 +87,8 @@ test('the default placement keeps every card apart on the example topologies, an
 
 test('empty and changing node states are represented', () => {
   assert.deepEqual(buildGraph([]).nodes, []);
-  assert.equal(stateOf({running: false, hasLaunched: false}), 'ready');
+  assert.equal(stateOf({kind: 'host', running: false, hasLaunched: false}), 'new');
+  assert.equal(stateOf({kind: 'switch', running: false, hasLaunched: false}), 'stopped', 'a switch keeps nothing: never new');
   assert.equal(stateOf({running: false, hasLaunched: true}), 'stopped');
   assert.equal(stateOf({running: true}), 'running');
   assert.equal(stateOf({running: true, busy: true, operation: 'stopping'}), 'stopping');

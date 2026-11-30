@@ -442,8 +442,9 @@ drawn for a host without an address or whose agent has not started yet (the firs
   replaces it.
 - **Select**: a click selects a node (highlighted; the toolbar actions apply to it). Selecting in the Graphic view
   does not change the Terminals view, which keeps its layout, page and selection.
-- **Buttons of a host card**, at its top right: **Play** (**Resume** once it has started) turns into **Stop** while
-  the host runs; **Console** opens its console window; **Settings** opens Host
+- **Buttons of a host card**, at its top right: **Play** (**Resume** once it has a working disk) turns into **Stop** while
+  the host runs. A stopped host reads **NEW** without a working disk (Play creates one from the base image) and
+  **STOPPED** with one (Resume keeps the changes made in it); a stopped switch always reads **STOPPED**. **Console** opens its console window; **Settings** opens Host
   Settings; **Add interface** gives the host one more network card, not connected (up to 4; a running host needs a
   restart for it, now or later); **Plug** starts **Connect** from this host (choose the interface, then click a switch; greyed out
   without a switch). **A switch card** has Play/Stop (a switch with running hosts connected cannot be stopped),

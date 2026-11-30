@@ -48,7 +48,7 @@ function updatePaneActionMenu(pane, machine) {
   const busy = !!machine.busy;
   const isSwitch = machine.kind === 'switch';
   pane.actionMenu.querySelector('summary').setAttribute('aria-label', `Actions for ${machine.hostname}`);
-  pane.actionButtons.play.querySelector('span').textContent = machine.hasLaunched ? 'Resume' : 'Play';
+  pane.actionButtons.play.querySelector('span').textContent = machine.hasLaunched && !isSwitch ? 'Resume' : 'Play';
   pane.actionButtons.play.disabled = machine.running || busy || (!isSwitch && !store.images.length);
   pane.actionButtons.stop.disabled = !machine.running || busy;
   pane.actionButtons.reboot.hidden = isSwitch;
