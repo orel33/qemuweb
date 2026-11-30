@@ -509,6 +509,37 @@ test('CTL03: the Graphic view\'s viewport: the world point at the canvas center 
   assert.equal(sameView(view, {...view, viewport: null}), false);
 });
 
+test('a new console window opens above the card of its node, else below, and stays in its bounds', () => {
+  const {placeByCard} = require('../../public/view-state');
+  const bounds = {left: 8, top: 100, right: 1592, bottom: 892};
+  const card = (left, top) => ({left, top, width: 244, height: 112});
+  const size = {width: 680, height: 420};
+  assert.deepEqual(placeByCard(card(600, 600), bounds, size), {width: 680, height: 420, left: 382, top: 170}, 'above, centered on the card');
+  assert.deepEqual(placeByCard(card(600, 450), bounds, size), {width: 680, height: 340, left: 382, top: 100}, 'less room above: shorter');
+  assert.deepEqual(placeByCard(card(600, 150), bounds, size), {width: 680, height: 420, left: 382, top: 272}, 'no room above: below');
+  assert.equal(placeByCard(card(10, 600), bounds, size).left, 8, 'kept inside on the left');
+  assert.equal(placeByCard(card(1500, 600), bounds, size).left, 912, 'and on the right');
+  const small = {left: 8, top: 100, right: 800, bottom: 500};
+  assert.deepEqual(placeByCard(card(200, 250), small, size), {width: 680, height: 260, left: 8, top: 100}, 'no room on either side: over the card, in the bounds');
+  assert.deepEqual(placeByCard(null, bounds, size), {width: 680, height: 420, left: 460, top: 286}, 'without a card: centered');
+});
+
+test('a console window is resized from any edge or corner: the opposite sides stay, a smallest size, inside the viewport', () => {
+  const {resizeRect} = require('../../public/view-state');
+  const rect = {left: 400, top: 300, width: 600, height: 400};
+  const viewport = {width: 1600, height: 900};
+  const resized = (edge, dx, dy) => resizeRect(rect, edge, dx, dy, viewport);
+  assert.deepEqual(resized('e', 50, 999), {...rect, width: 650}, 'an edge changes one dimension');
+  assert.deepEqual(resized('s', 999, -50), {...rect, height: 350});
+  assert.deepEqual(resized('w', -100, 0), {...rect, left: 300, width: 700}, 'the right side stays');
+  assert.deepEqual(resized('n', 0, 40), {...rect, top: 340, height: 360}, 'the bottom stays');
+  assert.deepEqual(resized('nw', -10, -20), {left: 390, top: 280, width: 610, height: 420});
+  assert.deepEqual(resized('se', -900, -900), {...rect, width: 300, height: 200}, 'the smallest size');
+  assert.deepEqual(resized('nw', 900, 900), {left: 700, top: 500, width: 300, height: 200});
+  assert.deepEqual(resized('se', 900, 900), {...rect, width: 1200, height: 600}, 'inside the viewport');
+  assert.deepEqual(resized('nw', -900, -900), {left: 0, top: 0, width: 1000, height: 700});
+});
+
 test('the geometry in pixels follows the Graphic view of each browser and stays inside its viewport', () => {
   const geometry = {left: 0.5, top: 0.25, width: 0.4, height: 0.5};
   const big = {left: 0, top: 100, width: 2000, height: 1000};

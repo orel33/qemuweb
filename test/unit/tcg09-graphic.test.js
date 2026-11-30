@@ -110,9 +110,10 @@ test('the floating consoles follow the view state: captured, applied without foc
   assert.doesNotMatch(graphic, /closeConsoleWindow/, 'changing the mode never closes one');
   // A follower can neither move, resize nor reorder them; the driver publishes throttled, and at the end of a move.
   assert.match(floating, /event\.target\.closest\('button, select'\) \|\| viewDriven\(\) \|\| narrow\.matches\) return;/);
-  assert.match(floating, /if \(!isShown\(\) \|\| !item\.applied \|\| viewDriven\(\) \|\| narrow\.matches\) return;/);
+  assert.match(floating, /if \(event\.button !== 0 \|\| viewDriven\(\) \|\| narrow\.matches\) return;/);
+  assert.match(floating, /const RESIZE_EDGES = \['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'\];/);
   assert.match(floating, /const raise = !viewDriven\(\) && windows\.at\(-1\) !== item;/);
-  assert.match(css, /body\[data-view-driven="true"\] \.floating-window \{ resize: none; \}/);
+  assert.match(css, /body\[data-view-driven="true"\] \.floating-resize \{ display: none; \}/);
   assert.match(floating, /const PUBLISH_INTERVAL = 250;/);
   assert.match(floating, /item\.moving = null;\s*frameChanged\(item\);\s*publishNow\(\);/);
   assert.match(floating, /window\.addEventListener\('resize', \(\) => windows\.forEach\(place\)\);/, 'a window resize is not published');

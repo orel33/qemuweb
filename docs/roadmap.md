@@ -782,7 +782,7 @@ personal runner and any guest access exist only for trusted users.
   probably not: measure and say), set `guestAgent:vbox` true only where the VDI really has them, and a **measurement under VirtualBox**
   on a machine free of KVM guests (user authorisation, throwaway copy of the VDI, exact-path cleanup, never `--delete`
   outside the node's own directory). Same trust rules as GAG01 (guest data untrusted, strict validation, caps, informative only).
-- [x] **GRA02** (L) Delivered: several floating consoles in the Graphic view, up to 12, one per node, cascaded, a click
+- [x] **GRA02** (L) Delivered: several floating consoles in the Graphic view, up to 12, one per node, each opened above its node, a click
   brings one to the front, each moved, resized and closed on its own. They have panes of their own, so the Terminals
   view is left as it is. Their order, geometry and view are part of the view state (`windows`): Follow and control show
   them, and a reload restores them. A narrow screen shows the front one full screen, with a list of the open ones.

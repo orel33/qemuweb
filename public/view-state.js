@@ -16,7 +16,7 @@
 //                                geometry: {left, top, width, height} | null, the window as fractions of the
 //                                Graphic view's width and height (browsers differ in size), left/top in
 //                                [0, 1], width/height in [0.05, 1]; null before it was first placed (each
-//                                page then cascades it). Each page turns it into pixels and keeps the window
+//                                page then opens it by its node, placeByCard). Each page turns it into pixels and keeps the window
 //                                inside its viewport; a narrow screen shows the front one, full screen.
 //    viewport: {cx, cy, k} | null,  the pan and zoom of the Graphic view: the world point at the
 //                                center of the canvas and the zoom factor (node positions are
@@ -122,6 +122,49 @@
       top: place(area.top + geometry.top * area.height, height, viewport.height)};
   }
 
+  // Where a new console window opens, in pixels, for the card of its node: just above it and centered
+  // on it, else below it, shrunk down to min.height to fit. card is {left, top, width, height} or null,
+  // bounds {left, top, right, bottom} the area to stay in. With no room on either side the window covers
+  // the card, on the side with more room; without a card it is centered in the bounds.
+  function placeByCard(card, bounds, {width = 680, height = 420, min = {width: 300, height: 260}, gap = 10} = {}) {
+    const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+    const wide = Math.round(clamp(width, min.width, bounds.right - bounds.left));
+    const tall = room => Math.round(Math.max(min.height, Math.min(height, room)));
+    if (!card) {
+      const high = tall(bounds.bottom - bounds.top);
+      return {width: wide, height: high, left: Math.round(Math.max(bounds.left, (bounds.left + bounds.right - wide) / 2)),
+        top: Math.round(Math.max(bounds.top, (bounds.top + bounds.bottom - high) / 2))};
+    }
+    const above = card.top - gap - bounds.top;
+    const below = bounds.bottom - (card.top + card.height + gap);
+    const up = above >= min.height || (below < min.height && above >= below);
+    const high = tall(up ? above : below);
+    const top = up ? card.top - gap - high : card.top + card.height + gap;
+    return {width: wide, height: high, left: Math.round(clamp(card.left + card.width / 2 - wide / 2, bounds.left, Math.max(bounds.left, bounds.right - wide))),
+      top: Math.round(clamp(top, bounds.top, Math.max(bounds.top, bounds.bottom - high)))};
+  }
+
+  // A window {left, top, width, height} resized from one of its edges or corners (edge: 'n', 's', 'e',
+  // 'w', 'ne', 'nw', 'se' or 'sw') by a pointer moved dx, dy: the opposite sides stay where they are,
+  // the size is at least min, and the dragged sides stay inside the viewport {width, height}.
+  function resizeRect(rect, edge, dx, dy, viewport, min = {width: 300, height: 200}) {
+    const clamp = (value, low, high) => Math.round(Math.max(low, Math.min(value, Math.max(low, high))));
+    let {left, top, width, height} = rect;
+    if (edge.includes('e')) width = clamp(width + dx, min.width, viewport.width - left);
+    if (edge.includes('s')) height = clamp(height + dy, min.height, viewport.height - top);
+    if (edge.includes('w')) {
+      const right = left + width;
+      left = clamp(left + dx, 0, right - min.width);
+      width = right - left;
+    }
+    if (edge.includes('n')) {
+      const bottom = top + height;
+      top = clamp(top + dy, 0, bottom - min.height);
+      height = bottom - top;
+    }
+    return {left, top, width, height};
+  }
+
   // The geometry of a window at pixels {left, top, width, height}, relative to the Graphic
   // view's rectangle (normalized; null when the Graphic view has no size, e.g. hidden).
   function geometryFraction(pixels, area) {
@@ -193,5 +236,5 @@
     return [...new Set(admins)].sort();
   }
 
-  return {LAYOUT_PANES, LINK_STYLES, MAX_WINDOWS, paneCount, normalizeView, normalizeLinkStyle, linkStyleChange, normalizeGeometry, normalizeViewport, geometryPixels, geometryFraction, sameView, followsView, normalizeObservers};
+  return {LAYOUT_PANES, LINK_STYLES, MAX_WINDOWS, paneCount, normalizeView, normalizeLinkStyle, linkStyleChange, normalizeGeometry, normalizeViewport, geometryPixels, geometryFraction, placeByCard, resizeRect, sameView, followsView, normalizeObservers};
 });

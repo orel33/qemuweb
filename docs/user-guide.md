@@ -443,10 +443,12 @@ drawn for a host without an address or whose agent has not started yet (the firs
 - **Select**: a click selects a node (highlighted; the toolbar actions apply to it). Selecting in the Graphic view
   does not change the Terminals view, which keeps its layout, page and selection.
 - **Consoles**: a double click (or Enter on a focused card) opens the node's console in a floating window over the
-  graph. Open one for each node you need, **up to 12**; a double click on a node whose console is open brings it
+  graph, just above the node (below it when there is no room above). Open one for each node you need, **up to 12**; a double click on a node whose console is open brings it
   to the front, as does a click in its window (the front one has a blue border and its node is selected). Each
   window has the console pane of the Terminals view (its own view: Console, Monitor or Log; actions, font size).
-  Drag a title bar to move a window, its bottom right corner to resize it, and use its close button to dismiss it.
+  Drag a title bar to move a window and use its close button to dismiss it. Drag **any edge or corner** to resize
+  it; its size in columns × rows is shown meanwhile. A serial console does not tell the guest the new size: the
+  **Clear** button of the window does, at a shell prompt (`stty`).
   The Terminals view hides the windows and coming back shows them again; they are restored after a reload.
   On a narrow screen (phone) the front console fills the screen: pick another open one in the list of its title
   bar, or close it to return to the graph.

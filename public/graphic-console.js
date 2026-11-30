@@ -22,10 +22,9 @@ const narrow = window.matchMedia('(max-width: 640px)');
 // Published at most every PUBLISH_INTERVAL ms while a window moves or is resized, and once
 // more at the end of a move.
 const PUBLISH_INTERVAL = 250;
-// New windows are shifted from one another, over CASCADE_SLOTS places.
-const CASCADE_STEP = 28;
-const CASCADE_SLOTS = 8;
-const windows = [];    // back to front: {node, geometry, element, bar, title, switcher, pane, applied, origin, moving, observer}
+// The edges and corners a window is resized from.
+const RESIZE_EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+const windows = [];    // back to front: {node, geometry, element, bar, title, switcher, pane, origin, moving, observer}
 let publishTimer = null;
 let noticeTimer = null;
 
@@ -44,21 +43,21 @@ const windowPixels = item => ({left: item.element.offsetLeft, top: item.element.
 
 function setPixels(item, {width, height, left, top}) {
   Object.assign(item.element.style, {width: `${width}px`, height: `${height}px`, left: `${left}px`, top: `${top}px`});
-  item.applied = {width, height};
 }
 
-// Puts a window at its geometry, inside this viewport. One never placed takes the next place of the
-// cascade, which becomes its geometry.
+// Puts a window at its geometry, inside this viewport. One never placed opens next to the card of its
+// node (above it when there is room), which becomes its geometry.
 function place(item) {
   if (!isShown()) return;
   const area = graphicArea.getBoundingClientRect();
   if (item.geometry) setPixels(item, ViewState.geometryPixels(item.geometry, area, viewport()));
   else {
-    const width = Math.min(680, window.innerWidth - 16);
-    const height = Math.min(420, Math.round(window.innerHeight * 0.55));
-    const shift = CASCADE_STEP * (windows.indexOf(item) % CASCADE_SLOTS);
-    setPixels(item, ViewState.geometryPixels({left: 0, top: 0, width: 1, height: 1},
-      {left: window.innerWidth - width - 20 - shift, top: window.innerHeight - height - 84 - shift, width, height}, viewport()));
+    const card = document.querySelector(`.topology-node[data-node-id="${CSS.escape(item.node)}"] .node-card`);
+    // Inside the graph, under its heading and tools.
+    const canvas = document.getElementById('graphic-canvas').getBoundingClientRect();
+    setPixels(item, ViewState.placeByCard(card?.getBoundingClientRect() || null,
+      {left: 8, top: canvas.top + 4, right: window.innerWidth - 8, bottom: window.innerHeight - 8},
+      {width: Math.min(680, window.innerWidth - 16), height: Math.min(420, Math.round(window.innerHeight * 0.55))}));
     if (!narrow.matches) item.geometry = ViewState.geometryFraction(windowPixels(item), area);
   }
   requestAnimationFrame(() => fitTerminal(item.pane));
@@ -123,7 +122,7 @@ export function focusConsoleWindow(nodeId) {
 function createWindow(nodeId, geometry) {
   const element = template.content.firstElementChild.cloneNode(true);
   const pane = addPane({view: 'Floating console view', scroll: 'Scroll floating console'});
-  const item = {node: nodeId, geometry, element, pane, applied: null, origin: null, moving: null,
+  const item = {node: nodeId, geometry, element, pane, origin: null, moving: null,
     bar: element.querySelector('.floating-console-bar'), title: element.querySelector('.floating-console-title'),
     switcher: element.querySelector('.floating-console-switch')};
   pane.floating = true;
@@ -148,16 +147,8 @@ function createWindow(nodeId, geometry) {
     focusConsoleWindow(chosen);
   });
   attachMove(item);
-  // The resize handle of a window (CSS resize) has no event of its own: a size this page did
-  // not set is the driver resizing it. The last change is published by the trailing timer.
-  item.observer = new ResizeObserver(() => {
-    fitTerminal(pane);
-    if (!isShown() || !item.applied || viewDriven() || narrow.matches) return;
-    const {width, height} = windowPixels(item);
-    if (!width || (Math.abs(width - item.applied.width) <= 1 && Math.abs(height - item.applied.height) <= 1)) return;
-    item.applied = {width, height};
-    frameChanged(item);
-  });
+  attachResize(item);
+  item.observer = new ResizeObserver(() => fitTerminal(pane));
   item.observer.observe(element);
   return item;
 }
@@ -187,6 +178,49 @@ function attachMove(item) {
   };
   bar.addEventListener('pointerup', stop);
   bar.addEventListener('pointercancel', stop);
+}
+
+// The handles of the edges and corners, as around a desktop window. While one is dragged, the size of
+// the terminal in columns and rows is shown.
+function attachResize(item) {
+  const {element} = item;
+  const size = document.createElement('div');
+  size.className = 'floating-size';
+  size.hidden = true;
+  element.append(size);
+  for (const edge of RESIZE_EDGES) {
+    const handle = document.createElement('div');
+    handle.className = 'floating-resize';
+    handle.dataset.edge = edge;
+    handle.setAttribute('aria-hidden', 'true');
+    let start = null;
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || viewDriven() || narrow.matches) return;
+      event.preventDefault();
+      start = {x: event.clientX, y: event.clientY, rect: windowPixels(item)};
+      item.moving = event.pointerId;
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove', event => {
+      if (!start || item.moving !== event.pointerId) return;
+      setPixels(item, ViewState.resizeRect(start.rect, edge, event.clientX - start.x, event.clientY - start.y, viewport()));
+      fitTerminal(item.pane);
+      size.textContent = `${item.pane.terminal.cols} × ${item.pane.terminal.rows}`;
+      size.hidden = false;
+      frameChanged(item);
+    });
+    const stop = event => {
+      if (!start || item.moving !== event.pointerId) return;
+      start = null;
+      item.moving = null;
+      size.hidden = true;
+      frameChanged(item);
+      publishNow();
+    };
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+    element.append(handle);
+  }
 }
 
 function destroyWindow(item) {
