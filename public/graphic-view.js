@@ -19,6 +19,7 @@ import {onCapturesChanged, recordingOf} from './captures.js';
 import {focusConsoleWindow, frontWindowNode, hideFloatingConsole, openFloatingConsole, refreshFloatingConsole, showFloatingConsole} from './graphic-console.js';
 import {addInterface, cancelEditMode, handleEditClick, refreshEditTools, startConnectFrom} from './graphic-edit.js';
 import {openHostSettings} from './host-settings.js';
+import {startActiveMachine, stopActiveMachine} from './nodes.js';
 
 const graphicWorkspace = document.getElementById('graphic-workspace');
 export const graphicCanvas = document.getElementById('graphic-canvas');
@@ -325,7 +326,7 @@ function finishDrag(event) {
   }
 }
 
-// A button of a host card (topology-graphic.js): it acts on that host, which gets selected.
+// A button of a card (topology-graphic.js): it acts on that node, which gets selected.
 function runNodeAction(button) {
   if (button.dataset.blocked) return;
   const id = button.closest('.topology-node').dataset.nodeId;
@@ -333,7 +334,10 @@ function runNodeAction(button) {
   hideTooltip();
   cancelEditMode();
   if (!selectNode(id)) return;
-  if (action === 'console') openFloatingConsole(id);
+  if (action === 'power') {
+    if (button.dataset.state === 'stop') stopActiveMachine();
+    else startActiveMachine();
+  } else if (action === 'console') openFloatingConsole(id);
   else if (action === 'settings') openHostSettings();
   else if (action === 'add-nic') addInterface(id);
   else if (action === 'plug') startConnectFrom(id);

@@ -293,11 +293,13 @@ main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); 
 /* The browser's own focus ring is a rectangle around the card's box, whatever the rounding: the card's
    stroke shows the focus (keyboard) and the selection instead. */
 .topology-node, .topology-node:focus, .topology-node:focus-visible { outline: none; }
-/* The buttons at the top right of a host card. */
+/* The buttons at the top right of a card. */
 .node-action { cursor: pointer; outline: none; }
 .node-action rect { fill: #223246; stroke: #52677e; stroke-width: 1; }
 .node-action:hover rect, .node-action:focus-visible rect { fill: #304256; stroke: #9cc8ff; stroke-width: 1.5; }
 .node-action-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.node-action[data-action="power"][data-state="play"] { color: #7ae4a3; }
+.node-action[data-action="power"][data-state="stop"] { color: #ff9b9e; }
 .node-action[data-action="console"] { color: #9fc5ef; }
 .node-action[data-action="settings"] { color: #ffd17c; }
 .node-action[data-action="add-nic"] { color: #7ae4a3; }

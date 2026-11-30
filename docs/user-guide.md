@@ -442,10 +442,12 @@ drawn for a host without an address or whose agent has not started yet (the firs
   replaces it.
 - **Select**: a click selects a node (highlighted; the toolbar actions apply to it). Selecting in the Graphic view
   does not change the Terminals view, which keeps its layout, page and selection.
-- **Buttons of a host card**, at its top right: **Console** opens its console window; **Settings** opens Host
+- **Buttons of a host card**, at its top right: **Play** (**Resume** once it has started) turns into **Stop** while
+  the host runs; **Console** opens its console window; **Settings** opens Host
   Settings; **Add interface** gives the host one more network card, not connected (up to 4; a running host needs a
   restart for it, now or later); **Plug** starts **Connect** from this host (choose the interface, then click a switch; greyed out
-  without a switch). An observer without control cannot use Settings, Add interface and Plug. A long host name is shortened on
+  without a switch). **A switch card** has Play/Stop (a switch with running hosts connected cannot be stopped),
+  Console (its management terminal) and Plug (then click a host). An observer without control cannot use Play and Stop, Settings, Add interface and Plug. A long host name is shortened on
   the card to leave them room (it is whole in the hover details).
 - **Consoles**: a double click (or Enter on a focused card) opens the node's console in a floating window over the
   graph, just above the node (below it when there is no room above). Open one for each node you need, **up to 12**; a double click on a node whose console is open brings it

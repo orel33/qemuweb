@@ -144,12 +144,12 @@ export function addInterface(hostId) {
   if (host) return setInterface(hostId, (host.interfaces || []).length, null);
 }
 
-// The plug button of a host card: the Connect tool with that host already clicked (its interface is
-// asked first, then the switch is clicked).
-export function startConnectFrom(hostId) {
+// The plug button of a card: the Connect tool with that node already clicked. From a host, its interface
+// is asked first, then the switch is clicked; from a switch, the host is clicked.
+export function startConnectFrom(nodeId) {
   cancelEditMode();
   setMode('connect');
-  handleEditClick({nodeId: hostId});
+  handleEditClick({nodeId});
   refreshEditTools();
 }
 

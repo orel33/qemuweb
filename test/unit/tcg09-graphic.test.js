@@ -137,14 +137,17 @@ test('GRA02: the windows have panes of their own, the Terminals view is left as 
   assert.match(css, /\.floating-window:not\(\[data-front="true"\]\) \{ visibility: hidden; \}/);
 });
 
-test('a host card has Console, Settings, Add interface and Plug buttons, which neither drag the card nor open its details', () => {
+test('a host card has Play/Stop, Console, Settings, Add interface and Plug buttons, which neither drag the card nor open its details', () => {
   const draw = fs.readFileSync('public/topology-graphic.js', 'utf8');
   const view = fs.readFileSync('public/graphic-view.js', 'utf8');
   assert.deepEqual([...draw.matchAll(/\{name: '(\w+)', label: '[^']+', kind: '([\w-]+)'/g)].map(match => [match[1], match[2]]),
-    [['console', 'view-control'], ['settings', 'write-action'], ['add-nic', 'write-action'], ['plug', 'write-action']]);
-  assert.match(draw, /if \(!isSwitch\) group\.append\(hostActions\(/, 'hosts only');
-  assert.match(draw, /action\.name === 'plug' && !graph\.switches \? 'Add a switch first'/);
+    [['power', 'write-action'], ['console', 'view-control'], ['settings', 'write-action'], ['add-nic', 'write-action'], ['plug', 'write-action']]);
+  assert.match(draw, /const power = machine\.running \? \{label: 'Stop', symbol: 'pane-stop-icon', state: 'stop'\}/);
+  assert.match(view, /if \(button\.dataset\.state === 'stop'\) stopActiveMachine\(\);\s*else startActiveMachine\(\);/);
+  assert.match(draw, /const SWITCH_ACTIONS = \['power', 'console', 'plug'\];/, 'no settings and no interface to add on a switch');
+  assert.match(draw, /group\.append\(nodeActions\(machine, graph/);
+  assert.match(draw, /action\.name === 'plug' && !\(isSwitch \? graph\.hosts : graph\.switches\)/);
   assert.match(draw, /\(machine\.interfaces\?\.length \|\| 0\) >= MAX_INTERFACES/);
   assert.match(view, /event\.target\.closest\('\.graphic-tooltip, \.graphic-popover, \.node-action'\)\) return;/);
-  assert.match(view, /if \(action === 'console'\) openFloatingConsole\(id\);\s*else if \(action === 'settings'\) openHostSettings\(\);\s*else if \(action === 'add-nic'\) addInterface\(id\);\s*else if \(action === 'plug'\) startConnectFrom\(id\);/);
+  assert.match(view, /\} else if \(action === 'console'\) openFloatingConsole\(id\);\s*else if \(action === 'settings'\) openHostSettings\(\);\s*else if \(action === 'add-nic'\) addInterface\(id\);\s*else if \(action === 'plug'\) startConnectFrom\(id\);/);
 });
