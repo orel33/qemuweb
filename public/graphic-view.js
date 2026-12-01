@@ -115,14 +115,25 @@ function setPositions(positions) {
   }
 }
 
+// What the page waits for before showing its workspaces: the saved view (workspace.js restoreSavedView)
+// and the node positions. After BOOT_TIMEOUT they show anyway (a runner offline, a failed request).
+const awaited = new Set(['view', 'layout']);
+const BOOT_TIMEOUT = 3000;
+export function pageReady(part) {
+  awaited.delete(part);
+  if (!awaited.size) delete document.body.dataset.booting;
+}
+
 // Reads the session's layout (at each connection of the session socket and when its runner is back).
 export async function loadGraphicLayout() {
   try {
     const response = await fetch('/api/graphic-layout', {cache: 'no-store'});
     if (!response.ok) return;
     if (!drag || drag.type !== 'node') setPositions((await response.json()).positions);
+    awaited.delete('layout');
     renderGraphic();
   } catch (_) { /* The next connection reads it again. */ }
+  finally { pageReady('layout'); }
 }
 
 // graphic-layout {positions}: the whole layout was replaced (a session archive was loaded): the
@@ -311,7 +322,8 @@ export function renderGraphic() {
   graphicNetworkNote.hidden = !graph.nodes.some(node => node.machine.kind !== 'switch' && node.machine.running);
   graphicSummary.textContent = `${graph.hosts} host${graph.hosts === 1 ? '' : 's'} · ${graph.switches} switch${graph.switches === 1 ? '' : 'es'} · ${graph.links.length} link${graph.links.length === 1 ? '' : 's'}`;
   if (wantedViewport) centerOn(wantedViewport);
-  else if (fitPending && graph.nodes.length && fitToView()) fitPending = false;
+  // Not fitted before the positions are read: the drawing would be framed on the automatic layout.
+  else if (fitPending && !awaited.has('layout') && graph.nodes.length && fitToView()) fitPending = false;
   else applyViewport();
   if (focusedId) graphicCanvas.querySelector(`.topology-node[data-node-id="${CSS.escape(focusedId)}"]`)?.focus({preventScroll: true});
   refreshEditTools();
@@ -485,6 +497,11 @@ export function setGraphicView(visible) {
 export function toggleGraphicView() { setGraphicView(!store.graphicVisible); }
 
 export function initGraphicView() {
+  setTimeout(() => {
+    const late = awaited.has('layout');
+    for (const part of [...awaited]) pageReady(part);
+    if (late) renderGraphic();
+  }, BOOT_TIMEOUT);
   graphicCanvas.tabIndex = -1;
   graphicCanvas.append(tooltip);
   graphicCanvas.addEventListener('pointerdown', event => { if (!drag) startDrag(event); });

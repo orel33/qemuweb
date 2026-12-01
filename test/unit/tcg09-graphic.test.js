@@ -231,3 +231,14 @@ test('while a host runs, a note above the graph says to stop it before changing 
   assert.match(fs.readFileSync('public/index.html', 'utf8'), /<p id="graphic-network-note" role="status" hidden><svg [^\n]*<\/svg>Stop a host before changing its network connection\.<\/p>/);
   assert.match(fs.readFileSync('public/graphic-view.js', 'utf8'), /graphicNetworkNote\.hidden = !graph\.nodes\.some\(node => node\.machine\.kind !== 'switch' && node\.machine\.running\);/);
 });
+
+test('the page shows its workspaces once, when the saved view and the node positions are both there', () => {
+  const view = fs.readFileSync('public/graphic-view.js', 'utf8');
+  assert.match(fs.readFileSync('public/index.html', 'utf8'), /<body data-booting>/);
+  assert.match(fs.readFileSync('public/css/app.css', 'utf8'), /body\[data-booting\] #console-workspace, body\[data-booting\] #graphic-workspace, body\[data-booting\] #floating-windows \{ visibility: hidden; \}/);
+  assert.match(view, /const awaited = new Set\(\['view', 'layout'\]\);/);
+  assert.match(view, /finally \{ pageReady\('layout'\); \}/);
+  assert.match(view, /fitPending && !awaited\.has\('layout'\)/, 'not framed on the automatic layout');
+  assert.match(view, /\}, BOOT_TIMEOUT\);/, 'never left hidden');
+  assert.match(fs.readFileSync('public/workspace.js', 'utf8'), /pageReady\('view'\);/);
+});

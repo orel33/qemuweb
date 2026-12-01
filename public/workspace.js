@@ -6,7 +6,7 @@ import {fitTerminal, fitTerminals, isConsoleView, panes, selectPaneConsole, setP
 import {closeMachine} from './nodes.js';
 import {createDialog, engineSelect, imageSelect} from './node-dialogs.js';
 import {renderQemuOptions} from './host-settings.js';
-import {graphicLinkPreference, graphicLinkStyle, graphicViewport, renderGraphic, setGraphicLinkStyle, setGraphicView, setGraphicViewport} from './graphic-view.js';
+import {graphicLinkPreference, graphicLinkStyle, graphicViewport, pageReady, renderGraphic, setGraphicLinkStyle, setGraphicView, setGraphicViewport} from './graphic-view.js';
 import {consoleWindowPane, floatingWindows, focusConsoleWindow, setFloatingWindows} from './graphic-console.js';
 import {canWrite, controlChanged, markDisabledControls, observedLogin, observing} from './observe.js';
 import {publishView} from './socket.js';
@@ -326,6 +326,7 @@ export function restoreSavedView() {
   // one received while the view was driven).
   if (view && view.panes.some(Boolean)) applyView({...view, mode: 'graphic', linkStyle: graphicLinkPreference()});
   if (!store.graphicVisible) setGraphicView(true);
+  pageReady('view');
   publishView();
 }
 

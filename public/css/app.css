@@ -240,6 +240,9 @@ main[data-layout="rows-2"] { grid-template-columns: minmax(0, 1fr); grid-templat
 main[data-layout="grid-4"] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 #graphic-workspace { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; margin: 12px 16px 16px; border: 1px solid #35404c; border-radius: 9px; background: #10151c; overflow: hidden; }
 .graphic-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; flex: none; padding: 10px 16px; border-bottom: 1px solid #35404c; background: #17212c; }
+/* While the page loads (graphic-view.js pageReady): the view, the node positions, the pan and zoom arrive
+   one after the other; the workspaces show once, already in place. They keep their size meanwhile. */
+body[data-booting] #console-workspace, body[data-booting] #graphic-workspace, body[data-booting] #floating-windows { visibility: hidden; }
 .graphic-heading h2 { margin: 0; font-size: 17px; }
 .graphic-heading p { margin: 0; color: #adc0d3; font-size: 12px; }
 /* Why the plug and the Add interface button of the running hosts are greyed out. */
