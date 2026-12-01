@@ -86,7 +86,7 @@ d-i pkgsel/install-language-support boolean false
 # QemuNet teaching toolkit: network administration, DNS/DHCP, capture and
 # security, remote/legacy services, Apache, BIND, automation, and text-mode tools.
 # Deliberately excluded: PHP, GCC, Emacs, TeX, TShark/Wireshark, IPython,
-# and Matplotlib. No task (not even "standard") is installed: the second part of
+# and Matplotlib. No task is selected (not even "standard"): the second part of
 # the list names what the labs keep of it. The services are installed disabled.
 d-i pkgsel/include string linux-image-amd64 bash sudo procps nano vim bash-completion curl wget unzip moreutils rsyslog iproute2 net-tools iputils-ping traceroute netcat-openbsd tcpdump bridge-utils vlan iptables dnsutils dnsmasq dnsmasq-utils isc-dhcp-client isc-dhcp-server bind9 nmap dsniff python3-scapy openssl gnutls-bin openvpn openssh-client openssh-server inetutils-telnet inetutils-telnetd tnftp inetutils-ftpd apache2 lynx python3 expect qemu-guest-agent bind9-dnsutils bind9-host bzip2 ca-certificates dbus file gettext-base libnss-systemd libpam-systemd lsof manpages media-types ncurses-term pciutils perl systemd-timesyncd ucf util-linux-extra wtmpdb xz-utils man-db libpam-wtmpdb dbus-user-session netcat-traditional zstd
 tasksel tasksel/first multiselect
