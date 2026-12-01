@@ -39,7 +39,7 @@ removals='cloud-init cloud-initramfs-growroot cloud-utils cloud-image-utils qemu
   python3-distro-info python3-jinja2 python3-json-pointer python3-jsonpatch python3-jsonschema
   python3-jsonschema-specifications python3-jwt python3-markupsafe python3-oauthlib python3-referencing
   python3-rpds-py
-  apparmor netplan.io netplan-generator python3-netplan libnetplan1 python3-yaml python3-cffi-backend
+  apparmor netplan.io netplan-generator python3-netplan libnetplan1 python3-yaml
   cloud-guest-utils ssh-import-id python3-distro apt-listchanges reportbug python3-reportbug
   python3-debianbts python3-requests python3-urllib3 python3-idna python3-charset-normalizer
   python3-chardet python3-certifi python3-apt python-apt-common python3-debian python3-debconf lsb-release
