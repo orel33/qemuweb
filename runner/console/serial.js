@@ -7,6 +7,7 @@ const net = require('net');
 const {StringDecoder} = require('string_decoder');
 const {baseNodeId, consoleChannel, consoleId} = require('../../common/console-id');
 const {filterGuestHookSerial} = require('./guest-hook-filter');
+const {watchBootTime} = require('./boot-time');
 
 // Node fields of each channel: the QEMU socket path, the connection and the replay buffer.
 const CHANNELS = [
@@ -15,7 +16,7 @@ const CHANNELS = [
 ];
 
 function createSerial(ctx) {
-  const {getNode, stateMessage, publishState, serialPortsOf} = ctx.runtime;
+  const {getNode, stateMessage, publishState, serialPortsOf, appendLog} = ctx.runtime;
 
   function connectSerial(node) {
     const channels = node.engine?.startsWith('qemu') ? serialPortsOf(node).length : 1;
@@ -33,6 +34,7 @@ function createSerial(ctx) {
         if (!text) return;
         node[fields.buffer] = (node[fields.buffer] + text).slice(-262144);
         ctx.events.emit('serial', {nodeId: consoleId(node.id, channel), data: text});
+        if (channel === 0) watchBootTime(node, text, appendLog);
       };
       // Only the boot console (ttyS0) carries the startup hook's marker lines.
       const publishSerial = text => emitSerial(channel === 0 ? filterGuestHookSerial(node, text) : text);

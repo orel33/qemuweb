@@ -9,6 +9,7 @@ const {readStartupFiles} = require('./media/guest-media');
 const {waitForChildExit} = require('./engines/child-exit');
 const {memoryWarning} = require('./config-warnings');
 const {kvmExclusion} = require('./engines/kvm-exclusion');
+const {startBootClock} = require('./console/boot-time');
 
 function createLifecycle(ctx) {
   const {requireSessionEngine, imageById, allocateName, qemuOptionsFor, launchSettingsFor, limitSerialPorts, imagePath} = ctx.catalog;
@@ -99,6 +100,7 @@ function createLifecycle(ctx) {
       if (!['poweroff', 'aborted'].includes(virtualBoxState(node))) throw new Error('VirtualBox must be powered off before replacing guest startup media.');
     }
     if (node.guestIsoAttached) appendLog(node, `# Guest setup ISO attached: ${node.guestIso} (read-only)`);
+    startBootClock(node);
     if (selectedEngine.startsWith('qemu')) spawnQemu(node, image, resume);
     else if (resume) {
       vbox(node, ['modifyvm', node.vmName, '--memory', String(launchSettings.memory), '--cpus', String(launchSettings.cpus), '--rtcuseutc', launchSettings.clock === 'utc' ? 'on' : 'off', ...virtualBoxNetworkArgs(node, image)]);

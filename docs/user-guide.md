@@ -282,6 +282,11 @@ Enter. ..."). If it stays, the image was prepared before 17 November 2026 and ha
 no login on ttyS1: rebuild it with `bash scripts/prepare.sh --system <id> --force`
 (`bash scripts/prepare.sh --list` tells which images have it).
 
+The **Log** view of a host also shows its **boot time**: at each start, resume, Reboot or Reset, one line
+`# Boot time: 7.2 s (login prompt)` gives the time from the launch of the virtual machine to the first login prompt on
+the boot console (ttyS0), as in `scripts/measure-image.py`. It depends on the load of the machine, and a system that shows
+no login prompt on ttyS0 (OpenWrt) gets no such line.
+
 ### The session engine
 
 The header shows **Engine:** followed by a select (**QEMU - KVM** or
