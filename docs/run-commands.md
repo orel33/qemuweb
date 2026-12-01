@@ -7,7 +7,7 @@ Details: [install.md](install.md), [deployment.md](deployment.md), [remote-runne
 
 ```sh
 ./scripts/start.sh --listen 3002        # server + local runner (--no-auth: quick trial)
-./scripts/demo.sh                       # demo on port 3003: admin/admin, toto/toto, tutu/tutu
+./scripts/demo.sh                       # demo on port 3002: admin/admin, toto/toto, tutu/tutu
 # browser: http://127.0.0.1:3002  (accounts: ./scripts/user.sh --help)
 ```
 

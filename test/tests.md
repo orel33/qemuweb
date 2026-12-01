@@ -139,7 +139,7 @@ The four check-network scenarios run `check-network.js` with `GUEST_NETWORK_PROF
 
 ## Manual tests of the Web interface
 
-`./scripts/demo.sh` starts the application on port 3003 (`--listen PORT` changes it) for manual tests in a browser. It never reads or changes the repository's `users.json`: it writes a separate, temporary users file (`--users`) with three accounts, and deletes it when the application stops (Ctrl+C or TERM). The server runs from the project root, so `./scripts/stop.sh` (with the same `--listen`) and `./scripts/status.sh` find it:
+`./scripts/demo.sh` starts the application on port 3002 (`--listen PORT` changes it) for manual tests in a browser. It never reads or changes the repository's `users.json`: it writes a separate, temporary users file (`--users`) with three accounts, and deletes it when the application stops (Ctrl+C or TERM). The server runs from the project root, so `./scripts/stop.sh` (with the same `--listen`) and `./scripts/status.sh` find it:
 
 | Login | Password | Role | Session at start |
 |---|---|---|---|

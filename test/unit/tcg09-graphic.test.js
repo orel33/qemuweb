@@ -242,3 +242,16 @@ test('the page shows its workspaces once, when the saved view and the node posit
   assert.match(view, /\}, BOOT_TIMEOUT\);/, 'never left hidden');
   assert.match(fs.readFileSync('public/workspace.js', 'utf8'), /pageReady\('view'\);/);
 });
+
+test('floating consoles can be made see-through, a preference of the browser; CPU and RAM sit by the view menu', () => {
+  const html = fs.readFileSync('public/index.html', 'utf8');
+  const css = fs.readFileSync('public/css/app.css', 'utf8');
+  const floating = fs.readFileSync('public/graphic-console.js', 'utf8');
+  assert.match(html, /<button class="pane-opacity-button" type="button" aria-pressed="false"/, 'also usable on a driven page: no view-control');
+  assert.match(floating, /localStorage\.setItem\(SEE_THROUGH_KEY, String\(seeThrough\)\)/);
+  assert.match(floating, /pane\.fontButtons\[1\]\.after\(opacity\);/, 'with the buttons of the console bar');
+  assert.match(floating, /layer\.dataset\.seeThrough = String\(seeThrough\);/);
+  assert.match(css, /#floating-windows\[data-see-through="true"\] \.floating-window \{ background: #0b0f1499; \}/);
+  assert.match(css, /\.pane-metrics \{ flex: none; margin-left: auto;/);
+  assert.match(css, /\.pane-metrics:not\(\[hidden\]\) \+ \.pane-view-menu \{ margin-left: 0; \}/);
+});

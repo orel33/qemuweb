@@ -44,7 +44,7 @@ bash scripts/prepare.sh --system debian13-cloud       # downloads and builds the
 ./scripts/demo.sh
 ```
 
-Open <http://127.0.0.1:3003> and log in as `toto` (password `toto`; `tutu` and `admin` also exist, with the
+Open <http://127.0.0.1:3002> and log in as `toto` (password `toto`; `tutu` and `admin` also exist, with the
 password equal to the login). The demo loads `examples/lan.zip` and starts it: a switch and four hosts on
 `192.168.0.x`. Open their consoles and `ping` between them. `Ctrl+C` stops everything. In the interface, the
 **Load Session** button also lists the files of `examples/` (LAN, DMZ and gateway topologies and sessions, all on the `debian13-cloud` image prepared above). The server listens on `127.0.0.1`; for a test on a trusted LAN, `./scripts/demo.sh --bind ADDRESS` listens on another address, in clear text ([docs/deployment.md](docs/deployment.md#listening-on-another-address-lan-test-no-proxy)).

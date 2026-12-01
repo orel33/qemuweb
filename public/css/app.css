@@ -1,4 +1,4 @@
-:root { --control: 38px; --control-small: 30px; --control-field: 32px; --header-height: 63px; --banner-height: 40px; --header-font: 15px system-ui, sans-serif; --header-text: #b8c7d8; --console-font-family: "Ubuntu Sans Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; --console-font-size: 17px; }
+:root { --control-gap: 6px; --control: 38px; --control-small: 30px; --control-field: 32px; --header-height: 63px; --banner-height: 40px; --header-font: 15px system-ui, sans-serif; --header-text: #b8c7d8; --console-font-family: "Ubuntu Sans Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; --console-font-size: 17px; }
 :root[data-console-font="consolas"] { --console-font-family: Consolas, "Liberation Mono", monospace; }
 :root[data-console-font="menlo"] { --console-font-family: Menlo, Monaco, monospace; }
 :root[data-console-font="liberation"] { --console-font-family: "Liberation Mono", monospace; }
@@ -10,8 +10,9 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; mar
    --control-small (30px) for the pane toolbars and the graphic zoom, --control-field (32px)
    for form fields and the NIC rows. Plain buttons and selects have the --control height
    (border-box), so that text and icon buttons side by side line up. */
+/* --control-gap: the space between neighbouring buttons, the same in every toolbar and button bar. */
 /* One header height on every page (index, observation, /admin, login): a --control icon button + 2 x 12px padding + 1px border. */
-header { display: flex; flex: none; align-items: center; gap: 9px; height: var(--header-height); padding: 12px 16px; overflow-x: auto; border-bottom: 1px solid #35404c; }
+header { display: flex; flex: none; align-items: center; gap: var(--control-gap); height: var(--header-height); padding: 12px 16px; overflow-x: auto; border-bottom: 1px solid #35404c; }
 h1 { display: inline-flex; flex: none; align-items: center; gap: 8px; margin: 0; font-size: 18px; white-space: nowrap; }
 h1 a { display: inline-flex; align-items: center; gap: 8px; margin: -6px -9px; padding: 6px 9px; border-radius: 8px; color: inherit; text-decoration: none; transition: background .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease; }
 h1 a img { transition: transform .18s ease; }
@@ -42,7 +43,7 @@ button { cursor: pointer; }
 /* Navigation buttons at the top right, before the account: the destination (Admin, or
    My session on /admin) and the view toggle (the view it switches to). Same look as the icon
    buttons, with a bold label. */
-.header-nav { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.header-nav { display: flex; flex: none; align-items: center; gap: var(--control-gap); margin-left: auto; }
 .nav-button { display: inline-flex; flex: none; align-items: center; gap: 7px; height: var(--control); padding: 0 12px; border: 1px solid #405166; border-radius: 6px; background: #202c3a; font: 700 14px system-ui, sans-serif; white-space: nowrap; text-decoration: none; transition: background .15s, border-color .15s, transform .15s; }
 .nav-button svg { width: 20px; height: 20px; flex: none; }
 .nav-button:not(:disabled, [aria-disabled="true"]):hover { background: #304256; border-color: currentColor; transform: translateY(-1px); }
@@ -64,7 +65,7 @@ body:not([data-view="graphic"]) #graphic-links { display: none; }
 @media (max-width: 700px) { .nav-button span { display: none; } #nav-admin, #nav-session, #toggle-graphic-view { width: var(--control); padding: 0; } }
 body[data-view="graphic"] .page-controls, body[data-view="graphic"] #toggle-console-columns, body[data-view="graphic"] #toggle-switch-consoles { display: none; }
 button:disabled { opacity: .45; cursor: default; }
-.machines { display: flex; flex: none; align-items: center; gap: 6px; min-height: 48px; padding: 6px 16px; overflow-x: auto; border-top: 1px solid #35404c; }
+.machines { display: flex; flex: none; align-items: center; gap: var(--control-gap); min-height: 48px; padding: 6px 16px; overflow-x: auto; border-top: 1px solid #35404c; }
 .machine-tab { display: none; align-items: center; gap: 6px; padding: 5px 7px 5px 10px; white-space: nowrap; background: #1b2531; }
 .machine-tab[aria-selected="true"] { background: #355177; border-color: #70a8ff; }
 .machine-tab .machine-name { height: auto; border: 0; padding: 2px; background: transparent; text-align: left; }
@@ -73,7 +74,7 @@ button:disabled { opacity: .45; cursor: default; }
 .machine-tab .machine-close svg { width: 16px; height: 16px; }
 #new-host { flex: none; background: #1b2531; }
 #new-switch { flex: none; background: #1b2531; }
-.page-controls { display: flex; align-items: center; gap: 7px; margin-left: auto; }
+.page-controls { display: flex; align-items: center; gap: var(--control-gap); margin-left: auto; }
 #page-position { min-width: 48px; color: #bdc8d6; font-size: 12px; text-align: center; white-space: nowrap; }
 /* Layout menu, opening upward above the bottom toolbar (positioned by workspace.js). */
 .layout-menu { position: fixed; z-index: 30; display: grid; gap: 2px; min-width: 230px; padding: 5px; border: 1px solid #405166; border-radius: 7px; background: #17212c; box-shadow: 0 10px 30px #0009; }
@@ -249,7 +250,7 @@ body[data-booting] #console-workspace, body[data-booting] #graphic-workspace, bo
 .graphic-heading #graphic-network-note { display: flex; align-items: center; gap: 6px; color: #ffd17c; }
 #graphic-network-note svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .graphic-heading #graphic-network-note[hidden] { display: none; }
-.graphic-zoom { display: flex; align-items: center; gap: 6px; }
+.graphic-zoom { display: flex; align-items: center; gap: var(--control-gap); }
 .graphic-zoom { margin-left: auto; }
 .graphic-zoom button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: var(--control-small); height: var(--control-small); padding: 4px 8px; font-size: 13px; }
 .graphic-zoom button { padding: 4px; }
@@ -276,7 +277,7 @@ body[data-booting] #console-workspace, body[data-booting] #graphic-workspace, bo
 .capture-dialog p { margin: 0; white-space: normal; }
 .capture-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .capture-row .capture-field { flex: 1 1 260px; flex-wrap: nowrap; }
-.capture-tools { display: flex; gap: 6px; }
+.capture-tools { display: flex; gap: var(--control-gap); }
 .capture-tool { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid #45586d; border-radius: 6px; background: #1a2633; color: #d7e1ee; }
 .capture-tool svg { width: 20px; height: 20px; }
 .capture-tool:not(:disabled):hover { background: #304256; }
@@ -363,7 +364,7 @@ body[data-booting] #console-workspace, body[data-booting] #graphic-workspace, bo
 #floating-windows[hidden] { display: none; }
 .floating-window { position: fixed; display: flex; flex-direction: column; min-width: 300px; min-height: 200px; max-width: 100vw; max-height: 100vh; overflow: hidden; border: 1px solid #45586d; border-radius: 9px; background: #10151c; box-shadow: 0 12px 40px #000a; }
 .floating-window[data-front="true"] { border-color: #70a8ff; }
-.floating-console-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 4px 6px 4px 12px; border-bottom: 1px solid #35404c; background: #1b2633; color: #bdcddd; font-size: 13px; font-weight: 700; cursor: move; touch-action: none; user-select: none; }
+.floating-console-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--control-gap); flex: none; padding: 4px 6px 4px 12px; border-bottom: 1px solid #35404c; background: #1b2633; color: #bdcddd; font-size: 13px; font-weight: 700; cursor: move; touch-action: none; user-select: none; }
 .floating-window[data-front="true"] .floating-console-bar { background: #223246; color: #eef6ff; }
 .floating-console-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .floating-console-switch { display: none; }
@@ -391,6 +392,11 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .floating-window .console-pane { flex: 1; border: 0; border-radius: 0; }
 /* The window bar names the node, and a window keeps its node: no list to pick another one. */
 .floating-window .pane-session-title, .floating-window .pane-session-menu { visibility: hidden; }
+/* See-through floating consoles: one translucent layer, that of the window, lets the graph show behind. The
+   backgrounds inside it are cleared (xterm.js colours its own elements); the text stays opaque. */
+#floating-windows[data-see-through="true"] .floating-window { background: #0b0f1499; }
+#floating-windows[data-see-through="true"] :is(.console-pane, .terminal-frame, .xterm, .xterm-viewport, .xterm-scrollable-element, .xterm-screen) { background: transparent !important; }
+#floating-windows[data-see-through="true"] :is(.floating-console-bar, .console-pane-header) { background: #17212c99; }
 .floating-windows-notice { position: fixed; left: 50%; bottom: 96px; z-index: 50; max-width: calc(100% - 20px); margin: 0; padding: 8px 14px; border: 1px solid #ffd17c; border-radius: 16px; background: #17212cf2; color: #ffe3ad; font-size: 13px; transform: translateX(-50%); }
 .floating-windows-notice[hidden] { display: none; }
 /* Narrow screen: the front console alone, full screen, with the list of the open ones in its bar. */
@@ -411,7 +417,7 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .console-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid #35404c; border-radius: 7px; background: #10151c; overflow: hidden; container-type: inline-size; }
 .console-pane[hidden] { display: none; }
 .console-pane[data-active="true"] { border-color: #70a8ff; }
-.console-pane-header { display: flex; align-items: center; gap: 10px; flex: none; padding: 7px 10px; border-bottom: 1px solid #35404c; background: #17212c; }
+.console-pane-header { display: flex; align-items: center; gap: var(--control-gap); flex: none; padding: 7px 10px; border-bottom: 1px solid #35404c; background: #17212c; }
 .pane-action-menu { position: relative; flex: none; }
 .pane-action-menu[open] { z-index: 5; }
 .pane-action-menu summary { display: grid; place-items: center; width: var(--control-small); height: var(--control-small); border: 1px solid #45586d; border-radius: 4px; background: #1a2633; color: #d7e1ee; cursor: pointer; list-style: none; }
@@ -463,6 +469,12 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .pane-font-button { display: grid; place-items: center; flex: none; width: var(--control-small); height: var(--control-small); padding: 0; border: 1px solid #45586d; border-radius: 4px; background: #1a2633; color: #b7d7f4; font: 700 12px system-ui, sans-serif; }
 .pane-font-button:not(:disabled):hover { border-color: #9fc5ef; background: #304256; }
 .pane-font-button:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
+/* The see-through button of a floating console. */
+.pane-opacity-button { display: grid; place-items: center; flex: none; width: var(--control-small); height: var(--control-small); padding: 0; border: 1px solid #45586d; border-radius: 4px; background: #1a2633; color: #b7d7f4; }
+.pane-opacity-button:hover { border-color: #9fc5ef; background: #304256; }
+.pane-opacity-button[aria-pressed="true"] { border-color: #70a8ff; background: #304256; color: #fff; }
+.pane-opacity-button:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
+.pane-opacity-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pane-view-menu { position: relative; flex: none; margin-left: auto; }
 .pane-view-menu[open] { z-index: 5; }
 .pane-view-menu summary { display: grid; place-items: center; width: var(--control-small); height: var(--control-small); border: 1px solid #405166; border-radius: 4px; background: #1a2633; color: #aebdcd; cursor: pointer; list-style: none; }
@@ -484,9 +496,10 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .console-pane-state[data-state="stopped"] { color: #ffd17c; }
 .console-pane-state[data-state="starting"], .console-pane-state[data-state="stopping"], .console-pane-state[data-state="rebooting"], .console-pane-state[data-state="resetting"] { color: #ffd17c; }
 .console-pane-state[data-state="error"] { color: #ff9b9e; }
-.pane-metrics { flex: none; color: #b7c9db; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pane-metrics { flex: none; margin-left: auto; color: #b7c9db; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pane-metrics[data-status="unavailable"] { color: #8899aa; }
-@container (max-width: 550px) { .console-pane-header { gap: 6px; } }
+/* The CPU and RAM text sits on the right, against the view menu, which stays on the right without it. */
+.pane-metrics:not([hidden]) + .pane-view-menu { margin-left: 0; }
 /* A narrow pane wraps its bar onto a second row instead of clipping the controls. */
 @container (max-width: 480px) { .console-pane-header { flex-wrap: wrap; row-gap: 4px; } }
 .terminal-frame { position: relative; display: flex; flex: 1; gap: 8px; min-width: 0; min-height: 0; padding: 8px; background: #0b0f14; }
@@ -510,7 +523,7 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .terminal-scroll:disabled { cursor: default; opacity: .55; }
 @media (max-width: 850px) { main[data-layout="columns-2"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 850px) { .nic-row { grid-template-columns: 95px minmax(0, 1fr) var(--control-field) var(--control-field); gap: 6px; } .nic-row .nic-meta { grid-column: 2; grid-row: 2; } .nic-row .nic-disconnect { grid-column: 3; grid-row: 1; } .nic-row .nic-remove { grid-column: 4; grid-row: 1; } }
-@media (max-width: 600px) { header, .machines { padding-inline: 10px; gap: 7px; } .setting-row { grid-template-columns: 1fr; gap: 4px; } main { padding: 10px; } #graphic-workspace { margin: 10px; } .graphic-heading { gap: 6px 12px; padding: 10px 12px; } .graphic-zoom { margin-left: 0; } }
+@media (max-width: 600px) { header, .machines { padding-inline: 10px; } .setting-row { grid-template-columns: 1fr; gap: 4px; } main { padding: 10px; } #graphic-workspace { margin: 10px; } .graphic-heading { gap: 6px 12px; padding: 10px 12px; } .graphic-zoom { margin-left: 0; } }
 @media (max-width: 600px) { .host-create-actions { flex-wrap: wrap; } .host-action-options { flex-basis: 100%; } }
 /* Login page and account controls. */
 .login-page { overflow: auto; }
@@ -526,7 +539,7 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .login-card button[type="submit"] { justify-self: end; min-width: 110px; border-color: #5b7998; background: #203247; color: #cce3ff; font-weight: 700; }
 #login-error { margin: 0; color: #ffb4a8; }
 .account[hidden] { display: none; }
-.account { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.account { display: inline-flex; flex: none; align-items: center; gap: var(--control-gap); }
 .account-name { max-width: 180px; overflow: hidden; color: var(--header-text); font: var(--header-font); text-overflow: ellipsis; white-space: nowrap; }
 .auth-off-warning { flex: none; padding: 4px 8px; border: 1px solid #b1452f; border-radius: 6px; color: #ffd2c8; background: #4a1f17; font-size: 12px; font-weight: 700; }
 /* Administration: Admin link, observation banner and console control banner. */
@@ -534,7 +547,7 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 .admin-link:hover, .admin-link:focus-visible { background: #3a3220; }
 .admin-link[hidden] { display: none; }
 /* The observation and control banners share one fixed height; their text is truncated. */
-.observe-banner { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 8px; height: var(--banner-height); padding: 0 16px; overflow: hidden; white-space: nowrap; color: #1d1405; background: #f2b84b; font-weight: 400; }
+.observe-banner { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--control-gap); height: var(--banner-height); padding: 0 16px; overflow: hidden; white-space: nowrap; color: #1d1405; background: #f2b84b; font-weight: 400; }
 .observe-banner[hidden], .control-banner[hidden] { display: none; }
 .observe-banner[data-kind="controlling"] { background: #f08a5d; }
 .observe-banner select { flex: none; height: 28px; padding: 0 9px; color: #1d1405; background: #ffe3a8; border-color: #8a6420; }
@@ -562,7 +575,6 @@ body[data-view-driven="true"] .floating-console-bar { cursor: default; }
 body[data-write-blocked="true"] .write-action { opacity: .45; }
 [aria-disabled="true"] { cursor: not-allowed !important; }
 /* Admin page (/admin). */
-.admin-page header { gap: 12px; }
 .admin-tabs { display: flex; flex: none; gap: 2px; padding: 0 16px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid #35404c; }
 .admin-tab { display: inline-flex; flex: none; align-items: center; gap: 7px; height: var(--control); padding: 0 14px; color: #b8c7d8; white-space: nowrap; background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; font: inherit; font-weight: 600; }
 .admin-tab:hover { color: #e7edf5; background: #202c3a; }
@@ -592,7 +604,7 @@ body[data-write-blocked="true"] .write-action { opacity: .45; }
 .admin-table tr[data-disabled="true"] td { color: #8a96a3; }
 .admin-own { color: #9ee6b4; }
 .admin-session-id { font-family: ui-monospace, monospace; font-size: 0.9em; }
-.admin-actions { display: flex; gap: 6px; align-items: center; }
+.admin-actions { display: flex; gap: var(--control-gap); align-items: center; }
 .admin-actions select, .admin-table select { padding: 0 9px; }
 /* Open and Observe are links (a middle click opens a new observation tab) shaped like the buttons. */
 .admin-actions .admin-button { font: inherit; font-size: 13px; line-height: 1.2; }
@@ -641,7 +653,7 @@ td[data-transport="polling"] { color: #ffd479; }
 body[data-observe-unavailable="true"] #console-workspace, body[data-observe-unavailable="true"] #graphic-workspace, body[data-observe-unavailable="true"] #floating-windows,
 body[data-observe-unavailable="true"] #machine-tabs, body[data-observe-unavailable="true"] .control-banner { display: none !important; }
 /* Log panel of /admin: last entries of admin.log or users.log, newest at the bottom. */
-.admin-log-tabs { display: inline-flex; gap: 4px; }
+.admin-log-tabs { display: inline-flex; gap: var(--control-gap); }
 .admin-log-tabs button { height: var(--control-small); padding: 0 10px; font-size: 13px; }
 .admin-log-tabs button[aria-selected="true"] { background: #355177; border-color: #70a8ff; }
 /* The log view: resized in height with the grip at its bottom right (min-height and max-height

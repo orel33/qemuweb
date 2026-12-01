@@ -458,6 +458,9 @@ drawn for a host without an address or whose agent has not started yet (the firs
   Drag a title bar to move a window and use its close button to dismiss it. Drag **any edge or corner** to resize
   it; its size in columns × rows is shown meanwhile. A serial console does not tell the guest the new size: the
   **Clear** button of the window does, at a shell prompt (`stty`).
+  The button with two circles, after **A−** and **A+** in the bar of a floating console, makes **all** the floating consoles see-through, so that the graph
+  shows behind them while their text stays opaque; the same button makes them opaque again. This browser remembers
+  the choice, which is not part of the view: an observer keeps their own.
   The Terminals view hides the windows and coming back shows them again; they are restored after a reload.
   On a narrow screen (phone) the front console fills the screen: pick another open one in the list of its title
   bar, or close it to return to the graph.

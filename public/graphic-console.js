@@ -24,6 +24,11 @@ const narrow = window.matchMedia('(max-width: 640px)');
 const PUBLISH_INTERVAL = 250;
 // The edges and corners a window is resized from.
 const RESIZE_EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+// See-through windows: a preference of this browser for all of them, not part of the view state, so a page
+// whose view is driven keeps its own.
+const SEE_THROUGH_KEY = 'qemuweb.floatingSeeThrough';
+let seeThrough = false;
+try { seeThrough = localStorage.getItem(SEE_THROUGH_KEY) === 'true'; } catch (_) { /* Opaque. */ }
 const windows = [];    // back to front: {node, geometry, element, bar, title, switcher, pane, origin, moving, observer}
 let publishTimer = null;
 let noticeTimer = null;
@@ -119,6 +124,16 @@ export function focusConsoleWindow(nodeId) {
   selectGraphicNode(nodeId);
 }
 
+function applySeeThrough() {
+  layer.dataset.seeThrough = String(seeThrough);
+  for (const item of windows) item.element.querySelector('.pane-opacity-button').setAttribute('aria-pressed', String(seeThrough));
+}
+function toggleSeeThrough() {
+  seeThrough = !seeThrough;
+  try { localStorage.setItem(SEE_THROUGH_KEY, String(seeThrough)); } catch (_) { /* Not remembered. */ }
+  applySeeThrough();
+}
+
 function createWindow(nodeId, geometry) {
   const element = template.content.firstElementChild.cloneNode(true);
   const pane = addPane({view: 'Floating console view', scroll: 'Scroll floating console'});
@@ -137,6 +152,9 @@ function createWindow(nodeId, geometry) {
     // The close button closes a window without bringing it to the front first.
     if (!event.target.closest('.floating-console-close')) focusConsoleWindow(item.node);
   });
+  const opacity = element.querySelector('.pane-opacity-button');
+  opacity.addEventListener('click', toggleSeeThrough);
+  pane.fontButtons[1].after(opacity);
   element.querySelector('.floating-console-close').addEventListener('click', event => {
     event.stopPropagation();
     closeConsoleWindow(item.node, true);
@@ -148,6 +166,7 @@ function createWindow(nodeId, geometry) {
   });
   attachMove(item);
   attachResize(item);
+  applySeeThrough();
   item.observer = new ResizeObserver(() => fitTerminal(pane));
   item.observer.observe(element);
   return item;

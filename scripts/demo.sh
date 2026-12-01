@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Demo of the Web interface on port 3003 or --listen PORT: separate, temporary users and runners files (never the
+# Demo of the Web interface on port 3002 or --listen PORT: separate, temporary users and runners files (never the
 # repository's users.json and runners.json) with admin/admin (admin), toto/toto and tutu/tutu (students), and
 # examples/lan.zip loaded and started in the sessions of toto and tutu. Passwords equal to logins
 # exist only in this mode. Its sessions live in a temporary directory, so `scripts/status.sh` needs --all to see it.
@@ -11,7 +11,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd -- "$ROOT"
-port=3003
+port=3002
 bind=127.0.0.1
 usage() { echo "Usage: $0 [--listen PORT] [--bind ADDRESS]"; }
 while (( $# )); do
@@ -35,6 +35,12 @@ loopback=0
 if is_loopback_address "$bind"; then loopback=1; fi
 url_host="$host"
 [[ "$url_host" != *:* ]] || url_host="[$url_host]"
+
+# start.sh has the same default port: the demo would load its sessions into the server already there.
+if (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; then
+  echo "Port $port is already in use (another QemuWeb server?): stop it, or choose another port with --listen PORT." >&2
+  exit 1
+fi
 
 demo_server_pid=''
 demo_dir="$(mktemp -d "${TMPDIR:-/tmp}/qemuweb-demo-XXXXXX")"

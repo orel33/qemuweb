@@ -239,6 +239,8 @@
   <!-- The floating consoles of the Graphic view (public/graphic-console.js): one copy of the template per window. -->
   <template id="floating-window-template">
     <div class="floating-window" role="group">
+      <!-- Moved into the bar of the window's console pane, after its font buttons (graphic-console.js). -->
+      <button class="pane-opacity-button" type="button" aria-pressed="false" title="See the graph through the floating consoles" aria-label="Transparent floating consoles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle cx="15" cy="15" r="7"/></svg></button>
       <div class="floating-console-bar"><span class="floating-console-title"></span><select class="floating-console-switch view-control" aria-label="Show another open console" title="Show another open console"></select><button class="floating-console-close view-control" type="button" title="Close the floating console" aria-label="Close the floating console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
     </div>
   </template>
