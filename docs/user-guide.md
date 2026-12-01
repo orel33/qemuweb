@@ -484,9 +484,9 @@ drawn for a host without an address or whose agent has not started yet (the firs
   **Remove link** disconnects that interface of a stopped host (the interface itself stays; remove it in Host
   Settings).
 
-### Network and services of Debian 13 Cloud hosts
+### Network and services of Debian 13 hosts
 
-A freshly booted `debian13-cloud` host sends no frame: its interfaces are up, without any address. It runs no
+A freshly booted `debian13-cloud` or `debian13-legacy` host sends no frame: its interfaces are up, without any address. It runs no
 DHCP client, no IPv6 autoconfiguration (so no IPv6 link-local address), no LLMNR, mDNS or NTP, and no network
 service. The startup script or the console configures the network, for example `ifconfig eth0 192.168.0.1/24`.
 Everything below is typed as `root` (or with `sudo`) and lasts as long as the host's working disk allows.
@@ -494,6 +494,9 @@ Everything below is typed as `root` (or with `sudo`) and lasts as long as the ho
 - **DHCP client:** `dhclient -v eth0` (`dhclient -r eth0` gives the lease back and stops it). To have it at
   every boot, put the command in the startup script, or set `DHCP=yes` in
   `/etc/systemd/network/20-qemunet.network` and run `systemctl restart systemd-networkd`.
+- **DNS:** on `debian13-legacy`, which has no `systemd-resolved`, `/etc/resolv.conf` names no server at boot.
+  `dhclient` writes it; with a static address or with `DHCP=yes` of `systemd-networkd`, add a
+  `nameserver <address>` line.
 - **IPv6 link-local address and autoconfiguration** on `eth0`:
   `sysctl -w net.ipv6.conf.eth0.addr_gen_mode=0 net.ipv6.conf.eth0.accept_ra=1`, then
   `ip link set eth0 down; ip link set eth0 up` (a forwarding host needs `accept_ra=2` to accept router
@@ -512,6 +515,12 @@ Everything below is typed as `root` (or with `sudo`) and lasts as long as the ho
 | Telnet and FTP | `inetutils-inetd` | a `telnet` or `ftp` line in `/etc/inetd.conf` |
 | VPN | `openvpn@<name>` | `/etc/openvpn/<name>.conf` |
 | Time synchronisation | `systemd-timesyncd` | a reachable NTP server |
+| System log files (`debian13-legacy`) | `rsyslog` | nothing; `/var/log/syslog` gets the messages sent from then on (earlier ones: `journalctl`) |
+| Scheduled jobs (`debian13-legacy`) | `cron` | a `crontab` |
+
+`debian13-legacy` also keeps `ifupdown`: its `networking` service is disabled and `/etc/network/interfaces` only
+describes `lo`; `ifup` and `ifdown` work for the interfaces you add there. Its boot shows no GRUB menu and no
+kernel message (both Debian images keep the kernel messages in `dmesg`).
 
 The package lists are not in the image: run `apt update` before `apt install` (the host then needs access to the
 Debian mirrors).

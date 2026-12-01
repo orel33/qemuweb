@@ -123,6 +123,9 @@ timers='apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer man-db.time
 for unit in $services $timers; do
   systemctl disable "$unit"
 done
+# 'disable' also removes the alias syslog.service, without which syslog.socket, that rsyslog requires, refuses
+# a start by hand. The alias alone starts nothing at boot.
+ln -s /usr/lib/systemd/system/rsyslog.service /etc/systemd/system/syslog.service
 
 # An explicit list, never 'apt-get autoremove': what the installer adds by itself and a lab host does not need,
 # and the kernels that linux-image-amd64 has replaced. Nothing else may be removed, so the removal is simulated
