@@ -279,12 +279,33 @@ marks an image built earlier: rebuild it with `bash scripts/prepare.sh --system 
 
 **Lighter and quieter Debian 13 Cloud.** `debian13-cloud` starts no DHCP client, no IPv6 autoconfiguration and no
 network service, and no longer contains cloud-init, `unattended-upgrades`, `qemu-utils` or the locales (only
-`C.UTF-8`): see [Network and services of Debian 13 Cloud hosts](user-guide.md#network-and-services-of-debian-13-cloud-hosts).
-An image built earlier keeps the old behaviour: rebuild it with
+`C.UTF-8`): see [Network and services of Debian 13 hosts](user-guide.md#network-and-services-of-debian-13-hosts).
+It has since been aligned with the legacy image below: quiet kernel with the status lines of systemd, initramfs built
+with `MODULES=dep` plus the virtio and SATA disk drivers, no AppArmor, netplan or cloud tools, the same lab tools
+(`dig` was missing), and no data of the build proxy left in the free blocks (see
+[image-debian13-cloud.md](image-debian13-cloud.md)). An image built earlier keeps the old behaviour: rebuild it with
 `bash scripts/prepare.sh --system debian13-cloud --force`; a saved session with working disks must then be discarded.
+`prepare.sh` reuses the base already downloaded in `sources/debian13-cloud/`: delete its two files to build from the
+current Debian one.
+
+**Lighter and quieter Debian 13 Legacy.** `debian13-legacy` behaves the same at boot (no DHCP client, no IPv6
+autoconfiguration, no network service; `rsyslog`, `cron` and `networking` are disabled too), shows no GRUB menu,
+only the status lines of systemd on the console (`quiet systemd.show_status=true`), and
+has the quiet console, which images built before did not have although `--list` was meant to report it. The
+build selects no task, not even `standard`: the packages of the image are the base system, the list
+`pkgsel/include` of `scripts/prepare/debian13-legacy.sh` with their dependencies, and what the installer adds by
+itself (partly purged by the setup). The guest is set up and cleaned by
+`scripts/prepare/resources/debian-legacy-setup.sh`, which takes the place of the last step of the installer
+(`finish-install.d/94save-logs`, so the image has no `/var/log/installer`); the build fails if the installer has no
+such step. Its initramfs is built with `MODULES=dep` plus the disk drivers: the image is made for the hardware of
+the catalog (disk on IDE under QEMU `q35`, SATA under VirtualBox). Rebuild an earlier image with
+`bash scripts/prepare.sh --system debian13-legacy --force`; a saved session with working disks must then be
+discarded. Measurements: [image-debian13-legacy.md](image-debian13-legacy.md).
+
 To measure an image (boot time, memory, disk, services, frames sent at idle; KVM needed, the image is not
-modified): `scripts/measure-image.py images/debian13-cloud.raw`, and with `--check` (Internet access needed) to
-check `apt` and the services started by hand.
+modified): `scripts/measure-image.py images/debian13-cloud.raw` (the disk interface and the network card are those
+of the system in `config.json`, found from the file name or given with `--system`), and with `--check` (Internet
+access needed) to check `apt` and the services started by hand.
 
 **Addresses on the Graphic view (guest agent).** The addresses a running host reports are read from the QEMU
 guest agent (`qemu-guest-agent`, `qemu-ga` on OpenWrt) through a virtio-serial channel QemuWeb adds to

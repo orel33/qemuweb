@@ -37,7 +37,8 @@ if [[ ! -s "$raw" ]]; then
   isoinfo -i "$iso" -x '/INSTALL.AMD/INITRD.GZ;1' > "$temp_dir/initrd.gz"
   cat > "$temp_dir/preseed.cfg" <<'PRESEED'
 # Preseed fixes installer language, disk layout, root login, packages, and the
-# late command that applies QemuWeb-specific guest settings.
+# late command that hooks the QemuWeb setup of the guest (resources/debian-legacy-setup.sh)
+# at the end of the installation.
 # Every question is answered here, so that the build never waits for a human; the only
 # dialogs left are errors, which watch_vm (lib/common.sh) turns into a failure.
 d-i debian-installer/locale string en_US.UTF-8
@@ -83,79 +84,42 @@ d-i pkgsel/upgrade select none
 d-i pkgsel/update-policy select none
 d-i pkgsel/install-language-support boolean false
 # QemuNet teaching toolkit: network administration, DNS/DHCP, capture and
-# security, remote/legacy services, Apache, automation, and text-mode tools.
+# security, remote/legacy services, Apache, BIND, automation, and text-mode tools.
 # Deliberately excluded: PHP, GCC, Emacs, TeX, TShark/Wireshark, IPython,
-# and Matplotlib.
-d-i pkgsel/include string linux-image-amd64 bash sudo procps nano bash-completion curl wget unzip moreutils rsyslog iproute2 net-tools iputils-ping traceroute netcat-openbsd tcpdump bridge-utils vlan iptables dnsutils dnsmasq dnsmasq-utils isc-dhcp-client isc-dhcp-server nmap dsniff python3-scapy openssl gnutls-bin openvpn openssh-client openssh-server inetutils-telnet inetutils-telnetd tnftp inetutils-ftpd apache2 lynx python3 expect qemu-guest-agent
-tasksel tasksel/first multiselect standard
+# and Matplotlib. No task is selected (not even "standard"): the second part of
+# the list names what the labs keep of it. The services are installed disabled.
+d-i pkgsel/include string linux-image-amd64 bash sudo procps nano vim bash-completion curl wget unzip moreutils rsyslog iproute2 net-tools iputils-ping traceroute netcat-openbsd tcpdump bridge-utils vlan iptables dnsutils dnsmasq dnsmasq-utils isc-dhcp-client isc-dhcp-server bind9 nmap dsniff python3-scapy openssl gnutls-bin openvpn openssh-client openssh-server inetutils-telnet inetutils-telnetd tnftp inetutils-ftpd apache2 lynx python3 expect qemu-guest-agent bind9-dnsutils bind9-host bzip2 ca-certificates dbus file gettext-base libnss-systemd libpam-systemd lsof manpages media-types ncurses-term pciutils perl systemd-timesyncd ucf util-linux-extra wtmpdb xz-utils man-db libpam-wtmpdb dbus-user-session netcat-traditional zstd ethtool socat screen psmisc libnss-myhostname
+tasksel tasksel/first multiselect
 popularity-contest popularity-contest/participate boolean false
 d-i grub-installer/only_debian boolean true
 d-i grub-installer/bootdev string /dev/sda
-d-i preseed/late_command string cp /legacy-setup.sh /target/tmp/legacy-setup.sh; cp /guest-start.sh /target/tmp/guest-start.sh; cp /qemuweb-start.service /target/tmp/qemuweb-start.service; cp /qemu-ga.conf /target/tmp/qemu-ga.conf; in-target /bin/sh /tmp/legacy-setup.sh
+d-i preseed/late_command string sh /hook-setup.sh
 d-i finish-install/reboot_in_progress note
 d-i debian-installer/exit/poweroff boolean true
 PRESEED
-  cat > "$temp_dir/legacy-setup.sh" <<'SETUP'
+  # The late command runs early in the last stage of the installer, which then still installs packages,
+  # downloads the APT lists, rewrites the network configuration and rebuilds the initramfs. So it only
+  # replaces the step that comes after all this, 94save-logs (which would copy the installer's logs, build
+  # proxy included, into the image), by the QemuWeb setup of the installed system.
+  cat > "$temp_dir/hook-setup.sh" <<'HOOK'
 #!/bin/sh
 set -eu
-# Keep the image convenient for console-based lab use; these credentials are
-# intended for this disposable teaching image, not a production VM.
-passwd -d root
-useradd -m -s /bin/bash -G sudo toto || true
-printf 'toto:toto\n' | chpasswd
-printf 'qemuweb\n' > /etc/hostname
-mkdir -p /etc/default/grub.d /etc/systemd/network
-# The installer records its build proxy in the target's apt configuration: the
-# image must not keep it, since it is used on other networks.
-for f in /etc/apt/apt.conf /etc/apt/apt.conf.d/*; do
-  if [ -f "$f" ] && grep -qiE 'Acquire::https?::Proxy' "$f"; then
-    sed -i -E '/Acquire::https?::Proxy/Id' "$f"
-    if [ ! -s "$f" ]; then rm -f "$f"; fi
-  fi
+step=/usr/lib/finish-install.d/94save-logs
+if [ ! -f "$step" ]; then
+  echo "QEMUNET_IMAGE_SETUP_FAILED: the installer has no $step" >/dev/ttyS0
+  exit 1
+fi
+cat > "$step" <<'STEP'
+#!/bin/sh
+set -e
+mkdir -p /target/var/tmp/qemuweb-image
+for f in debian-legacy-setup.sh guest-start.sh qemuweb-start.service qemu-ga.conf; do
+  cp "/$f" /target/var/tmp/qemuweb-image/
 done
-# Keep both local and serial consoles available after boot, and use the legacy
-# IDE disk's first partition as root instead of relying on UUID discovery.
-cat > /etc/default/grub.d/99-qemunet-legacy.cfg <<'GRUB'
-GRUB_DEFAULT=0
-GRUB_TIMEOUT=1
-GRUB_TIMEOUT_STYLE=menu
-GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200 net.ifnames=0"
-GRUB_CMDLINE_LINUX="root=/dev/sda1"
-GRUB_DISABLE_LINUX_UUID=true
-GRUB_TERMINAL="console serial"
-GRUB_SERIAL_COMMAND="serial --speed=115200 --unit=0 --word=8 --parity=no --stop=1"
-GRUB
-cat > /etc/systemd/network/20-qemunet.network <<'NETWORK'
-# systemd-networkd requests DHCP on Ethernet interfaces. This is client-side
-# configuration; the VDE switch does not run a DHCP server.
-[Match]
-Name=eth*
-
-[Network]
-DHCP=yes
-NETWORK
-systemctl enable serial-getty@ttyS0.service serial-getty@ttyS1.service getty@tty1.service systemd-networkd.service
-install -m 755 /tmp/guest-start.sh /usr/local/sbin/qemuweb-guest-start
-install -m 644 /tmp/qemuweb-start.service /etc/systemd/system/qemuweb-start.service
-systemctl enable qemuweb-start.service
-# The QEMU guest agent (installed with the packages above, started by its udev rule when QemuWeb adds the
-# channel) may only answer read-only network queries.
-install -D -m 644 /tmp/qemu-ga.conf /etc/qemu/qemu-ga.conf
-dpkg -s qemu-guest-agent >/dev/null
-# Refresh boot artifacts after changing GRUB and console/kernel settings.
-update-grub
-update-initramfs -u -k all
-# The installed image is a template: systemd must choose a new identity in
-# each host's working disk, rather than cloning the installer's machine ID.
-: > /etc/machine-id
-mkdir -p /var/lib/dbus
-rm -f /var/lib/dbus/machine-id
-ln -s /etc/machine-id /var/lib/dbus/machine-id
-test ! -s /etc/machine-id
-test "$(readlink /var/lib/dbus/machine-id)" = /etc/machine-id
-echo QEMUNET_IMAGE_PREPARED >/dev/ttyS0 || true
-SETUP
-  chmod +x "$temp_dir/legacy-setup.sh"
+in-target /bin/sh /var/tmp/qemuweb-image/debian-legacy-setup.sh
+STEP
+HOOK
+  cp "$ROOT/scripts/prepare/resources/debian-legacy-setup.sh" "$temp_dir/debian-legacy-setup.sh"
   cp "$ROOT/scripts/prepare/resources/guest-start.sh" "$temp_dir/guest-start.sh"
   cp "$ROOT/scripts/prepare/resources/qemuweb-start.service" "$temp_dir/qemuweb-start.service"
   cp "$ROOT/scripts/prepare/resources/qemu-ga.conf" "$temp_dir/qemu-ga.conf"
@@ -163,7 +127,7 @@ SETUP
 import gzip, os, stat, sys
 from pathlib import Path
 root = Path(sys.argv[1])
-files = [('preseed.cfg', 0o100644), ('legacy-setup.sh', 0o100755), ('guest-start.sh', 0o100755), ('qemuweb-start.service', 0o100644), ('qemu-ga.conf', 0o100644)]
+files = [('preseed.cfg', 0o100644), ('hook-setup.sh', 0o100755), ('debian-legacy-setup.sh', 0o100755), ('guest-start.sh', 0o100755), ('qemuweb-start.service', 0o100644), ('qemu-ga.conf', 0o100644)]
 out = bytearray()
 ino = 1
 for name, mode in files:
@@ -184,6 +148,7 @@ PY
   cat "$temp_dir/addon.cpio.gz" >> "$temp_dir/initrd.gz"
   rm -f "$raw.tmp"
   # The installer sees an IDE disk and e1000 NIC to match the legacy profile.
+  # The disk passes discards on: the final fstrim makes holes in the RAW file.
   # Four GiB leaves enough room for the compact teaching system, its swap,
   # lab files, logs, and routine package updates without bloating both bases.
   qemu-img create -f raw "$raw.tmp" 4G
@@ -191,13 +156,13 @@ PY
     -display none -monitor none -serial "file:$temp_dir/serial.log" -no-reboot \
     -kernel "$temp_dir/vmlinuz" -initrd "$temp_dir/initrd.gz" \
     -append 'auto=true priority=critical preseed/file=/preseed.cfg console=tty0 console=ttyS0,115200n8 ---' \
-    -drive "file=$raw.tmp,if=ide,index=0,media=disk,format=raw" \
+    -drive "file=$raw.tmp,if=ide,index=0,media=disk,format=raw,discard=unmap,detect-zeroes=unmap" \
     -drive "file=$iso,if=ide,index=2,media=cdrom,readonly=on" \
     -nic user,model=e1000 -boot order=c \
     >"$temp_dir/qemu.stdout" 2>"$temp_dir/qemu.stderr" &
   qemu_pid=$!
   build_log_info "Installing Debian in a VM" "$temp_dir/serial.log"
-  # Success: the late command printed its marker and the VM powered off. A VM
+  # Success: the setup script printed its marker and the VM powered off. A VM
   # silent for 15 minutes is stopped (see lib/common.sh for all limits).
   if ! watch_vm "Debian installer build of $id" "$qemu_pid" "$temp_dir/serial.log" \
       "$DEBIAN_INSTALLER_DONE" 1 900 DEBIAN_INSTALLER_FAILURES DEBIAN_INSTALLER_PHASES; then

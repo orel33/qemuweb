@@ -70,18 +70,36 @@ packages:
   - bash-completion
   - curl
   - wget
+  - unzip
+  - bzip2
+  - moreutils
+  - expect
+  - screen
+  - lsof
+  - psmisc
+  - ncurses-term
+  # System log files and scheduled jobs: installed and disabled, like the network services.
+  - rsyslog
+  - logrotate
+  - cron
   # Network administration and diagnostics.
   - iproute2
   - net-tools
   - iputils-ping
   - traceroute
   - netcat-openbsd
+  - netcat-traditional
+  - socat
+  - ethtool
+  - lynx
   - tcpdump
   - bridge-utils
   - vlan
   - iptables
+  - nftables
   # DNS and DHCP clients and servers.
-  - dnsutils
+  # dig, nslookup, nsupdate (the transitional name 'dnsutils' installed nothing here).
+  - bind9-dnsutils
   - dnsmasq
   - dnsmasq-utils
   - isc-dhcp-client
@@ -139,6 +157,16 @@ write_files:
     permissions: '0644'
     content: |
       GRUB_CMDLINE_LINUX="\${GRUB_CMDLINE_LINUX:+\$GRUB_CMDLINE_LINUX }net.ifnames=0"
+  # No GRUB menu delay (the cloud image has it already), a quiet kernel (its messages stay in dmesg) with the
+  # status lines of systemd, which "quiet" alone would hide, and the serial terminal of GRUB without the
+  # graphical one. The command line of the cloud image is written out without its earlyprintk, which prints the
+  # first kernel messages on the serial console despite "quiet" (the ifnames file below, read next, appends).
+  - path: /etc/default/grub.d/99-qemuweb-boot.cfg
+    permissions: '0644'
+    content: |
+      GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200 consoleblank=0"
+      GRUB_CMDLINE_LINUX_DEFAULT="quiet systemd.show_status=true"
+      GRUB_TERMINAL="console serial"
   # Console log level 3 (errors and worse), applied by systemd-sysctl: kernel messages stay in dmesg and no
   # longer scroll over the serial console. Fields: console level, default level, minimum level, boot-time level.
   - path: /etc/sysctl.d/10-console.conf

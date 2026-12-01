@@ -314,6 +314,7 @@ PREPARE_STALL_WARN=300
 # main-menu, preseed, netcfg, base-installer) and from cloud-init, not from a
 # recorded log: check them against a real failing log when one is available.
 DEBIAN_INSTALLER_FAILURES=(
+  'QEMUNET_IMAGE_SETUP_FAILED'         # resources/debian-legacy-setup.sh
   'Bad archive mirror'                 # the error dialog of an unreachable mirror
   'Installation step failed'           # main-menu: a step failed, waits for a choice
   'Failed to retrieve'
@@ -360,6 +361,7 @@ DEBIAN_INSTALLER_PHASES=(
   '88@Setting up software@Selectandinstallsoftware.*Configuring'
   '92@Installing the GRUB boot loader@Install(ing)?(the)?GRUB|grub-install'
   '96@Finishing the installation@Finish(ing)?theinstallation'
+  '97@Setting up and cleaning the image@QEMUNET_IMAGE_CLEANUP'
   '98@Image prepared, waiting for the VM to stop@QEMUNET_IMAGE_PREPARED'
 )
 CLOUD_INIT_PHASES=(
@@ -371,7 +373,7 @@ CLOUD_INIT_PHASES=(
   '90@Cleaning the image@QEMUNET_IMAGE_CLEANUP'
   '98@Image prepared, waiting for the VM to stop@QEMUNET_IMAGE_PREPARED'
 )
-# End markers (regex on the normalised log). Debian installer: the late command
+# End markers (regex on the normalised log). Debian installer: the setup script
 # prints it, then the VM must power off. Cloud image: the finalize script prints it
 # after cloud-init has finished, then the VM is asked to power off.
 DEBIAN_INSTALLER_DONE='QEMUNET_IMAGE_PREPARED'

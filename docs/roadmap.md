@@ -582,9 +582,22 @@ personal runner and any guest access exist only for trusted users.
   - Check the five demos (`lan`, `gw0`, `gw1`, `dmz0`, `dmz1`) and the startup scripts still work, and that a rebuilt image
     changes the hash that session archives compare (`prepare.sh --hash`).
   - Apply the same to `debian13-cloud` afterwards if it pays off; Alpine and OpenWrt are already light.
+  - **Done in the task branch, to be validated by hand** (1 December 2026, report
+    [image-debian13-legacy.md](image-debian13-legacy.md)): login in 7.2 s instead of 15.6 s, RAW image 0.79 GiB on
+    disk instead of 1.84, `/` 747 MiB instead of 1284, no frame sent at idle (19 before). No `standard` task
+    (explicit package list), services installed disabled (`bind9` and `vim` added, `rsyslog` and `cron` disabled,
+    `getty@tty1` kept), no GRUB menu, quiet kernel with the systemd status lines, initramfs with `MODULES=dep`. This
+    also brings the IMG02 quiet console to this image, which never had it.
+  - **`debian13-cloud` aligned** on the same choices, with its own measurements
+    ([image-debian13-cloud.md](image-debian13-cloud.md)): login in 6.1 s instead of 8.1 to 8.5 s on the same day and
+    base, same lab tools on both images, missing `dig` and build proxy left in free blocks fixed.
+  - Checked on throwaway machines. The tests run on the first delivery found the hidden status lines (since fixed);
+    unit and integration tests not run on the delivered images, the Web interface not tried.
 - [x] **IMG02** (S) A quiet serial console on the `debian13-*` images. Lower the kernel console log level so that kernel
   messages no longer scroll over `ttyS0` (and `ttyS1`) while a student works; they stay in `dmesg`. `prepare.sh` writes
   `/etc/sysctl.d/10-console.conf` with `kernel.printk = 3 4 1 3` into both Debian images (`debian13-legacy` and `debian13-cloud`).
+  Correction (1 December 2026, found by IMG01): only the `debian13-cloud` build was changed then; `debian13-legacy`
+  gets the file with IMG01.
   Existing images keep the old behaviour until rebuilt, and a saved session with working disks must be discarded after the
   rebuild (the base image identity changes).
 - [x] **IMG03** (M) A lighter, quieter `debian13-cloud` image, with its measurements in

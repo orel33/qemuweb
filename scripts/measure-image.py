@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Measure how a Debian guest image boots: time to the login prompt, memory, disk, services, spontaneous traffic.
 
-  scripts/measure-image.py IMAGE.raw [--boots N] [--quiet SECONDS] [--pcap FILE]
-  scripts/measure-image.py IMAGE.raw --check
+  scripts/measure-image.py IMAGE.raw [--system ID] [--boots N] [--quiet SECONDS] [--pcap FILE]
+  scripts/measure-image.py IMAGE.raw [--system ID] --check
 
-QEMU is started directly with KVM, not through QemuWeb: q35, host CPU, 1 vCPU, 1024 MiB, the virtio disk with
--snapshot (the image is never written), one virtio network card and no startup disk. The guest is driven on
-ttyS0 with the lab account toto/toto.
+QEMU is started directly with KVM, not through QemuWeb: q35, host CPU, 1 vCPU, 1024 MiB, the disk with
+-snapshot (the image is never written), one network card and no startup disk. The disk interface and the card
+model are those of the system in config.json (debian13-cloud: virtio; debian13-legacy: IDE and e1000); the
+system is the name of the image file unless --system gives it. The guest is driven on ttyS0 with the lab
+account toto/toto.
 
 Measurement: the card is connected to a UDP socket that never answers (a bare hubport stalls the card), and
 QEMU's filter-dump records what the guest sends. The last boot of the N is the detailed one: it waits
@@ -17,6 +19,7 @@ QEMU's filter-dump records what the guest sends. The last boot of the N is the d
 autoconfiguration on. All of it stays in the temporary snapshot.
 """
 import argparse
+import json
 import os
 import re
 import select
@@ -30,13 +33,35 @@ import time
 from collections import Counter
 
 MARK = 'ENDMARK'
+CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config.json')
+
+
+def hardware_of(system):
+    """(disk interface, QEMU network device) of a system of config.json under QEMU."""
+    with open(CONFIG, encoding='utf-8') as stream:
+        systems = json.load(stream)['systems']
+    if system == 'default' or system not in systems:
+        raise ValueError(f'unknown system {system!r} (config.json): give --system')
+    profile, name = {}, system
+    chain = []
+    while name:
+        chain.append(systems[name])
+        name = systems[name].get('basedOn')
+    for item in reversed(chain):
+        profile.update(item)
+
+    def value(key):
+        return profile.get(f'{key}:qemu', profile.get(key))
+
+    model = 'virtio-net-pci' if value('networkModel') == 'virtio' else value('networkModel')
+    return value('diskInterface'), model
 
 
 class Guest:
-    def __init__(self, image, network_args):
+    def __init__(self, image, disk, network_args):
         command = ['qemu-system-x86_64', '-machine', 'q35', '-accel', 'kvm', '-cpu', 'host', '-m', '1024',
                    '-smp', '1', '-snapshot', '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
-                   '-drive', f'file={image},if=virtio,format=raw', *network_args]
+                   '-drive', f'file={image},if={disk},format=raw', *network_args]
         self.buffer = ''
         self.started = time.monotonic()
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -155,13 +180,17 @@ DETAILS = [
     ('Failed units', 'systemctl --failed --no-legend --plain'),
     ('Active timers', 'systemctl list-timers --no-legend --plain'),
     ('Listening sockets', 'sudo -S -p "" ss -tulnpH <<<toto'),
+    ('Console log level', 'cat /proc/sys/kernel/printk'),
+    ('Kernel command line', 'cat /proc/cmdline'),
     ('Slowest units', 'systemd-analyze blame | head -15'),
     ('Critical chain', 'systemd-analyze critical-chain'),
 ]
 
 
-def measure(image, boots, quiet, pcap_copy):
+def measure(image, hardware, boots, quiet, pcap_copy):
+    disk, model = hardware
     stat = os.stat(image)
+    print(f'Hardware: {disk} disk, {model} card')
     print(f'Image: {image}\nRAW file: {stat.st_size / 2**30:.2f} GiB virtual, '
           f'{stat.st_blocks * 512 / 2**30:.2f} GiB on disk')
     times = []
@@ -169,9 +198,9 @@ def measure(image, boots, quiet, pcap_copy):
         pcap = os.path.join(directory, 'guest.pcap')
         for boot in range(1, boots + 1):
             local, remote = free_udp_ports()
-            guest = Guest(image, ['-netdev', f'socket,id=n0,udp=127.0.0.1:{remote},localaddr=127.0.0.1:{local}',
-                                  '-device', 'virtio-net-pci,netdev=n0',
-                                  '-object', f'filter-dump,id=d0,netdev=n0,file={pcap}'])
+            guest = Guest(image, disk, ['-netdev', f'socket,id=n0,udp=127.0.0.1:{remote},localaddr=127.0.0.1:{local}',
+                                        '-device', f'{model},netdev=n0',
+                                        '-object', f'filter-dump,id=d0,netdev=n0,file={pcap}'])
             try:
                 times.append(guest.login())
                 guest.run('timeout 180 systemctl is-system-running --wait')
@@ -214,6 +243,10 @@ CHECKS = [
      "sudo tee /etc/dhcp/dhcpd.conf >/dev/null && "
      "sudo sed -i 's/^INTERFACESv4=.*/INTERFACESv4=\"dhcptest\"/' /etc/default/isc-dhcp-server && "
      "sudo systemctl start isc-dhcp-server && sleep 3 && pgrep -x dhcpd >/dev/null && echo started"),
+    ('Start rsyslog', 'sudo systemctl start rsyslog && logger img-check && sleep 2 && '
+                      'sudo grep -q img-check /var/log/syslog && echo logged'),
+    ('Start cron', 'sudo systemctl start cron && systemctl is-active cron'),
+    ('Start systemd-timesyncd', 'sudo systemctl start systemd-timesyncd && systemctl is-active systemd-timesyncd'),
     # Last: taking the link down drops the IPv4 configuration. The commands are those of docs/user-guide.md;
     # QEMU's user network sends router advertisements, so an autoconfigured address (kernel_ra) follows.
     ('IPv6 autoconfiguration turned on by hand',
@@ -224,8 +257,9 @@ CHECKS = [
 ]
 
 
-def check(image):
-    guest = Guest(image, ['-nic', 'user,model=virtio-net-pci'])
+def check(image, hardware):
+    disk, model = hardware
+    guest = Guest(image, disk, ['-nic', f'user,model={model}'])
     failed = []
     try:
         guest.login()
@@ -247,6 +281,7 @@ def check(image):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('image', help='RAW image, opened with -snapshot')
+    parser.add_argument('--system', help='system of config.json (default: the name of the image file)')
     parser.add_argument('--boots', type=int, default=4, help='number of boots (default 4)')
     parser.add_argument('--quiet', type=int, default=90, help='seconds without any request (default 90)')
     parser.add_argument('--pcap', help='keep the capture of the detailed boot in this file')
@@ -258,10 +293,15 @@ def main():
         parser.error(f'no such image (or a comma in its path): {options.image}')
     if not shutil.which('qemu-system-x86_64'):
         parser.error('qemu-system-x86_64 not found')
+    system = options.system or os.path.splitext(os.path.basename(options.image))[0]
+    try:
+        hardware = hardware_of(system)
+    except ValueError as error:
+        parser.error(str(error))
     if options.check:
-        check(options.image)
+        check(options.image, hardware)
     else:
-        measure(options.image, options.boots, options.quiet, options.pcap)
+        measure(options.image, hardware, options.boots, options.quiet, options.pcap)
 
 
 if __name__ == '__main__':
