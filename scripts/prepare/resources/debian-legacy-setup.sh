@@ -48,15 +48,16 @@ APT::Install-Recommends "false";
 EOF
 
 # Keep both local and serial consoles available, and use the legacy IDE disk's first partition as root instead
-# of relying on UUID discovery. No GRUB menu delay and a quiet kernel (its messages stay in dmesg). The timeout
-# style must stay "menu": with "hidden", GRUB loses about 3 seconds on the serial terminal even with a timeout
-# of 0.
+# of relying on UUID discovery. No GRUB menu delay and a quiet kernel (its messages stay in dmesg), but the
+# status lines of systemd, which "quiet" alone would hide: students see the services start, the startup script
+# included. The timeout style must stay "menu": with "hidden", GRUB loses about 3 seconds on the serial terminal
+# even with a timeout of 0.
 mkdir -p /etc/default/grub.d
 cat >/etc/default/grub.d/99-qemunet-legacy.cfg <<'GRUB'
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=0
 GRUB_TIMEOUT_STYLE=menu
-GRUB_CMDLINE_LINUX_DEFAULT="quiet console=tty0 console=ttyS0,115200"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet systemd.show_status=true console=tty0 console=ttyS0,115200"
 GRUB_CMDLINE_LINUX="net.ifnames=0"
 GRUB_DISABLE_LINUX_UUID=true
 GRUB_TERMINAL="console serial"
@@ -170,7 +171,7 @@ for module in ahci ata_piix sd_mod ext4; do
   echo "$modules" | grep -qE "/$module\.ko" || { echo "Missing module in the initramfs: $module"; exit 1; }
 done
 grep -qx 'LANG=C.UTF-8' /etc/default/locale
-grep -q 'root=/dev/sda1 ro net.ifnames=0 quiet console=tty0 console=ttyS0,115200' /boot/grub/grub.cfg
+grep -q 'root=/dev/sda1 ro net.ifnames=0 quiet systemd.show_status=true console=tty0 console=ttyS0,115200' /boot/grub/grub.cfg
 test -x /usr/sbin/ifconfig
 for command in ip ifconfig bridge brctl ping traceroute tcpdump nano vim man nmap scapy openvpn nc telnet ftp \
     dig dhclient dhcpd dnsmasq apache2ctl named sshd ssh curl wget lynx sudo; do

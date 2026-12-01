@@ -520,7 +520,8 @@ Everything below is typed as `root` (or with `sudo`) and lasts as long as the ho
 
 `debian13-legacy` also keeps `ifupdown`: its `networking` service is disabled and `/etc/network/interfaces` only
 describes `lo`; `ifup` and `ifdown` work for the interfaces you add there. Its boot shows no GRUB menu and no
-kernel message (both Debian images keep the kernel messages in `dmesg`).
+kernel message, only the status lines of systemd, up to `Finished ... Run start.sh` for the startup script (both
+Debian images keep the kernel messages in `dmesg`).
 
 The package lists are not in the image: run `apt update` before `apt install` (the host then needs access to the
 Debian mirrors).
