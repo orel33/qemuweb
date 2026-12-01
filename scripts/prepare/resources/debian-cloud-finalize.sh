@@ -94,7 +94,8 @@ update-initramfs -u -k all
 update-grub
 
 # Checks of the finished system.
-grep -q 'net.ifnames=0 quiet systemd.show_status=true' /boot/grub/grub.cfg
+grep -q 'ro console=tty0 console=ttyS0,115200 consoleblank=0 net.ifnames=0 quiet systemd.show_status=true' /boot/grub/grub.cfg
+if grep -q earlyprintk /boot/grub/grub.cfg; then echo 'earlyprintk is still on the kernel command line.'; exit 1; fi
 grep -qx 'terminal_output console serial' /boot/grub/grub.cfg
 grep -q 'set timeout_style=menu' /boot/grub/grub.cfg
 # Every disk driver and the root filesystem: in the initramfs, or built into the kernel.
