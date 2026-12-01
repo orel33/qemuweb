@@ -430,6 +430,17 @@ test('failure patterns are valid, bounded and never use an open .*', () => {
   });
 });
 
+test('Debian installer: a failed setup of the installed system is detected, its cleaning phase and end marker are not', () => {
+  withRoot(root => {
+    const failed = 'QEMUNET_IMAGE_CLEANUP\r\nThe purge would also remove sudo\r\nQEMUNET_IMAGE_SETUP_FAILED\r\n';
+    assert.deepEqual(matchingFailures(root, 'DEBIAN_INSTALLER_FAILURES', failed), ['QEMUNET_IMAGE_SETUP_FAILED']);
+    const ok = 'QEMUNET_IMAGE_CLEANUP\r\nQEMUNET_IMAGE_PREPARED\r\n';
+    assert.deepEqual(matchingFailures(root, 'DEBIAN_INSTALLER_FAILURES', ok), []);
+    const result = watch(root, 'debian_installer', ok, {alive: false});
+    assert.match(result.out, /rc=0/);
+  });
+});
+
 test('the Debian failure report keeps its hint when no network host is set', () => {
   withRoot(root => {
     const logFile = path.join(root, 'serial.log');
