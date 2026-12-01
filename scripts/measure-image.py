@@ -243,6 +243,10 @@ CHECKS = [
      "sudo tee /etc/dhcp/dhcpd.conf >/dev/null && "
      "sudo sed -i 's/^INTERFACESv4=.*/INTERFACESv4=\"dhcptest\"/' /etc/default/isc-dhcp-server && "
      "sudo systemctl start isc-dhcp-server && sleep 3 && pgrep -x dhcpd >/dev/null && echo started"),
+    ('Start rsyslog', 'sudo systemctl start rsyslog && logger img-check && sleep 2 && '
+                      'sudo grep -q img-check /var/log/syslog && echo logged'),
+    ('Start cron', 'sudo systemctl start cron && systemctl is-active cron'),
+    ('Start systemd-timesyncd', 'sudo systemctl start systemd-timesyncd && systemctl is-active systemd-timesyncd'),
     # Last: taking the link down drops the IPv4 configuration. The commands are those of docs/user-guide.md;
     # QEMU's user network sends router advertisements, so an autoconfigured address (kernel_ra) follows.
     ('IPv6 autoconfiguration turned on by hand',
@@ -253,18 +257,7 @@ CHECKS = [
 ]
 
 
-# Services that only one system installs disabled.
-SYSTEM_CHECKS = {
-    'debian13-legacy': [
-        ('Start rsyslog', 'sudo systemctl start rsyslog && logger img01-check && sleep 2 && '
-                          'sudo grep -q img01-check /var/log/syslog && echo logged'),
-        ('Start cron', 'sudo systemctl start cron && systemctl is-active cron'),
-        ('Start systemd-timesyncd', 'sudo systemctl start systemd-timesyncd && systemctl is-active systemd-timesyncd'),
-    ],
-}
-
-
-def check(image, system, hardware):
+def check(image, hardware):
     disk, model = hardware
     guest = Guest(image, disk, ['-nic', f'user,model={model}'])
     failed = []
@@ -272,8 +265,7 @@ def check(image, system, hardware):
         guest.login()
         guest.run('timeout 180 systemctl is-system-running --wait')
         guest.run('sudo -S -p "" -v <<<toto')
-        # The last step of CHECKS takes the link down: the steps of the system run before it.
-        for title, command in CHECKS[:-1] + SYSTEM_CHECKS.get(system, []) + CHECKS[-1:]:
+        for title, command in CHECKS:
             output = guest.run(f'{{ {command}; }} 2>&1; echo "status=$?"', 400)
             passed = output.endswith('status=0')
             print(f'{"PASS" if passed else "FAIL"}  {title}', flush=True)
@@ -307,7 +299,7 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     if options.check:
-        check(options.image, system, hardware)
+        check(options.image, hardware)
     else:
         measure(options.image, hardware, options.boots, options.quiet, options.pcap)
 

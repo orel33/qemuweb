@@ -135,7 +135,8 @@ ln -sf /usr/lib/systemd/system/rsyslog.service /usr/local/lib/systemd/system/sys
 # first.
 removals='intel-microcode iucode-tool locales libc-l10n util-linux-locales iso-codes
   tasksel tasksel-data task-english installation-report laptop-detect os-prober
-  console-setup console-setup-linux keyboard-configuration xkb-data dhcpcd-base'
+  console-setup console-setup-linux keyboard-configuration xkb-data dhcpcd-base
+  wamerican ispell iamerican ibritish ienglish-common dictionaries-common emacsen-common'
 current_kernel=$(dpkg-query -W -f='${Depends}\n' linux-image-amd64 | grep -oE 'linux-image-[0-9][^ ,]*' | head -n 1)
 [ -n "$current_kernel" ] || { echo 'Cannot find the kernel of linux-image-amd64.'; exit 1; }
 for package in $(dpkg-query -W -f='${Package}\n' 'linux-image-[0-9]*'); do
@@ -173,12 +174,13 @@ done
 grep -qx 'LANG=C.UTF-8' /etc/default/locale
 grep -q 'root=/dev/sda1 ro net.ifnames=0 quiet systemd.show_status=true console=tty0 console=ttyS0,115200' /boot/grub/grub.cfg
 test -x /usr/sbin/ifconfig
-for command in ip ifconfig bridge brctl ping traceroute tcpdump nano vim man nmap scapy openvpn nc telnet ftp \
-    dig dhclient dhcpd dnsmasq apache2ctl named sshd ssh curl wget lynx sudo; do
+for command in ip ifconfig bridge brctl ping traceroute tcpdump nano vim man nmap scapy openvpn nc socat ethtool \
+    nft telnet ftp dig nslookup dhclient dhcpd dnsmasq apache2ctl named sshd ssh curl wget lynx sudo expect unzip \
+    bzip2 lsof killall screen sponge crontab rsyslogd; do
   command -v "$command" >/dev/null || { echo "Missing command in the image: $command"; exit 1; }
 done
 dpkg -s qemu-guest-agent netcat-openbsd isc-dhcp-client ca-certificates dbus libpam-systemd >/dev/null
-for package in intel-microcode locales libc-l10n tasksel console-setup dhcpcd-base; do
+for package in intel-microcode locales libc-l10n tasksel console-setup dhcpcd-base wamerican ispell; do
   if dpkg-query -W -f='${db:Status-Status}\n' "$package" 2>/dev/null | grep -qx installed; then
     echo "Package still installed: $package"; exit 1
   fi
