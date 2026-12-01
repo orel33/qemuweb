@@ -368,21 +368,24 @@ If `install` says that `/etc/qemuweb/server.args` exists and differs, an earlier
 (`sudoedit`), then run `./scripts/qwctl.sh install server --force` without the options of the server. If the server does not start after step 4, `./scripts/qwctl.sh logs server 40` gives the reason; the options are corrected in `/etc/qemuweb/server.args`.
 To go back, restore the two old unit files from the output kept above (`sudoedit`), then `sudo systemctl daemon-reload`.
 
-### Upgrading past 0.9.10: rebuild the debian13-legacy image (IMG01)
+### Upgrading past 0.9.10: rebuild both Debian images (IMG01)
 
-Needed only where `debian13-legacy` is installed. Images are not in Git: after the update of the code, rebuild it
-where the runners read their images (`/srv/qemuweb` here), as the account that owns `images/`, while no host uses
-it:
+Images are not in Git: after the update of the code, rebuild the Debian images that are installed (`debian13-cloud`,
+`debian13-legacy`) where the runners read their images (`/srv/qemuweb` here), as the account that owns `images/`,
+while no host uses them. For `debian13-cloud`, delete the downloaded cloud image first, so that the build starts from
+the current Debian one:
 
 ```sh
 cd /srv/qemuweb
+rm -f sources/debian13-cloud/debian-13-genericcloud-amd64.qcow2 sources/debian13-cloud/SHA512SUMS
+bash scripts/prepare.sh --system debian13-cloud --force
 bash scripts/prepare.sh --system debian13-legacy --force
 ```
 
-A saved session with working disks of the earlier image must then be loaded without them. Hosts no longer start a
-DHCP client or any network service at boot, and show no GRUB menu (see "Network and services of Debian 13 hosts" in
-the user guide). A startup script that relied on an address given by DHCP at boot, or on a running SSH, DNS or web
-server, must now start it.
+A saved session with working disks of an earlier image must then be loaded without them. Hosts start no DHCP client
+or network service at boot (new for `debian13-legacy`) and show no GRUB menu nor kernel messages, only the status
+lines of systemd (see "Network and services of Debian 13 hosts" in the user guide). A startup script that relied, on
+`debian13-legacy`, on an address given by DHCP at boot, or on a running SSH, DNS or web server, must now start it.
 
 ### Upgrading from 0.9.8 to 0.9.9: rebuild the debian13-cloud image (IMG03)
 

@@ -14,9 +14,14 @@ hand). A **Services** tab in Host Settings (roadmap HSV01) comes later.
 | 1 | Disable the optional services, remove what is not needed | **Done** (build scripts) |
 | 2 | Rebuild and measure again, run four tests | **Done** (26 November 2026, in the task worktree, current Debian cloud image) |
 | 3 | Validation by the user: manual test of the Web interface, merge | **Done** (26 November 2026) |
+| 4 | Alignment with `debian13-legacy` (IMG01), rebuild and checks on throwaway machines | **Done** (1 December 2026); tests and manual validation to do |
 | - | Services tab in Host Settings (HSV01) | Not part of IMG03 |
 
 Roadmap code of this work: **IMG03** (IMG01 is about `debian13-legacy`).
+
+**On 1 December 2026 the image changed again**, with the work on `debian13-legacy` (IMG01): see
+[Alignment with debian13-legacy](#alignment-with-debian13-legacy-1-december-2026). The sections before it describe the
+image of 26 November 2026.
 
 ## Method
 
@@ -216,6 +221,154 @@ A rebuild changes the identity of the base image: a saved session with working d
 - Most of the gain is the cleaning: the APT lists and caches (about 255 MiB). `/var/lib/apt/lists` is empty in the
   image, and `apt-get update` followed by an installation works.
 
+## Alignment with debian13-legacy (1 December 2026)
+
+The user's order: align the two Debian images on the best choices, in both directions
+([report of IMG01](image-debian13-legacy.md)). A boot change was applied to this image only with a gain **measured on
+it** and nothing lost that the labs use.
+
+### Method and base
+
+- **Before:** an image built on 1 December 2026 in the task worktree with the **unchanged IMG03 scripts**, from the
+  Debian cloud base downloaded that day (SHA-512 checked, kernel 6.12.118). **After:** the delivered image, built from
+  the same downloaded base (the packages come from the mirrors of the same day). Same machine and script as the
+  method above.
+- **Why the image of the main checkout has kernel 6.12.116:** it was built on 28 November from the `sources/` of that
+  checkout, whose cloud base was downloaded on 14 November and holds 6.12.116. `prepare.sh` reuses a downloaded base
+  and does not upgrade packages. The 6.12.118 of IMG03 came from the base downloaded on 26 November in the IMG03
+  worktree.
+- **Why "before" is 8.1 to 8.5 s here and 6.8 s above:** not explained. It does not come from the base or the guest
+  kernel: a copy of the 28 November image took 8.23 s (mean of 6 boots) on 1 December, against 8.11 s for the "before"
+  image in the same session. So the measuring side changed between 26 November and 1 December (the host got a new
+  kernel on 26 November; no further look was taken). **Only figures of the same day compare.**
+
+### Results
+
+| Measure | Before (IMG03 scripts, base of the day) | After (delivered) | Gain |
+| --- | --- | --- | --- |
+| Time to login (4 boots, two series before) | 8.0 to 8.5 s (means 8.1 and 8.4 s) | 6.0 to 6.2 s (mean 6.1 s) | **about -2.0 to -2.3 s** |
+| `systemd-analyze`, kernel | 2.43 to 2.50 s | 1.28 to 1.40 s | -1.1 s |
+| `systemd-analyze`, userspace | 2.56 to 2.90 s | 2.08 to 2.24 s | -0.5 s |
+| Memory used at idle (one reading each) | 176 and 184 MiB | 173 MiB (170 and 171 on earlier builds) | within the noise |
+| Used space on `/` | 689 MiB | 698 MiB | +9 MiB (lab tools added) |
+| RAW image, space on disk | 0.74 GiB | 0.74 GiB | |
+| VDI image, space on disk | 0.90 GiB | 0.91 GiB | |
+| Initramfs | 17.7 MB | 10.6 MB | -7.1 MB |
+| Installed packages | 357 (549 MiB) | 358 (559 MiB) | +26 added, -25 removed |
+| Running services / active timers / failed units | 10 / 1 / 0 | 10 / 1 / 0 | |
+| Listening on the network | local resolver only | local resolver only | |
+| Frames sent without any request (90 s) | 0 | **0** | |
+| Kernel messages on `ttyS0` during the boot | all of them | none | |
+| `Finished ... Run start.sh` on `ttyS0` | shown | shown | |
+
+### Boot candidates, measured on throwaway copies of "before"
+
+Mean of 5 or 6 boots on QEMU's user network; to be compared with each other.
+
+| Change | Time to login | Decision |
+| --- | --- | --- |
+| None (reference copy) | 8.07 s | |
+| `quiet systemd.show_status=true` alone | 7.06 s | **kept** (-1.0 s) |
+| `earlyprintk` removed, alone | 8.09 s | no gain |
+| `GRUB_TERMINAL="console serial"` instead of `gfxterm serial`, alone | 7.90 s | kept (-0.17 s alone, -0.16 s in the series below) |
+| Cumulative: `quiet` and status lines | 7.05 s | |
+| then `earlyprintk` removed | 7.00 s | no boot gain, **removed anyway**, see below |
+| then GRUB `console serial` | 6.84 s | kept |
+| then `MODULES=dep` and the disk drivers | 6.30 s | **kept** (-0.54 s) |
+| then `systemd-ssh-generator` masked | 6.18 s | **kept** (-0.12 s, and its boot error goes) |
+| then `apparmor.service` disabled | 5.96 s | **kept as a purge** (-0.22 s) |
+| then `apparmor` and netplan purged | 5.98 s | netplan: no boot gain, purged as a leftover |
+
+- **`earlyprintk`** gains nothing, but the first build with `quiet` still printed 13 lines of kernel messages on
+  `ttyS0`: its early console ignores the level that `quiet` sets before it. It is removed so that the kernel is quiet,
+  as chosen for `debian13-legacy`. To debug a kernel that stops very early, add it again by hand.
+- **AppArmor** goes: the legacy image never had it, and no lab uses it. The services started by hand then run
+  without an AppArmor profile.
+- GRUB already had a timeout of 0 with the `menu` style (the `hidden` style found on the legacy image costs 3 s).
+
+### Changes
+
+- `lib/debian-common.sh`: `/etc/default/grub.d/99-qemuweb-boot.cfg` (command line without `earlyprintk`, `quiet
+  systemd.show_status=true`, GRUB terminal). Packages: **`bind9-dnsutils`** (see below), `unzip`, `bzip2`,
+  `moreutils`, `expect`, `screen`, `lsof`, `psmisc`, `ncurses-term`, `netcat-traditional`, `socat`, `ethtool`,
+  `lynx`, `nftables`, `rsyslog`, `logrotate`, `cron`.
+- `resources/debian-cloud-finalize.sh`: `rsyslog`, `cron` and `logrotate.timer` disabled (with the `syslog.service`
+  alias that lets `rsyslog` start by hand); `/etc/locale.conf` with `C.UTF-8`; `MODULES=dep` with `virtio_pci`,
+  `virtio_blk`, `virtio_scsi`, `ahci`, `ata_piix`, `sd_mod`; `systemd-ssh-generator` masked; more removals; new checks
+  (command line, GRUB terminal and style, boot drivers, commands, packages); free space zeroed before `fstrim`.
+- **Defect of the IMG03 image fixed: `dig`, `nslookup` and `nsupdate` were missing.** The package list named
+  `dnsutils`, and no package providing these commands was installed. The build now checks them.
+- **Defect fixed: `/etc/default/locale` pointed to a missing file** (a warning of PAM at every login, no `LANG`).
+- **Defect fixed: the build proxy stayed in the image.** A build through a proxy left its address 8 times in the free
+  blocks of the RAW (the deleted cloud-init configuration and APT proxy file), so with the password of a proxy that
+  has one. `fstrim` does not clear a free block sharing a 64 KiB cluster of the qcow2 build disk with used ones (the
+  likely cause; the legacy build, on a raw disk, left none). With the free space zeroed first: no occurrence. IMG03 had
+  the same finalize steps in this respect; its image was not examined.
+
+**Removed (25 packages, 10.6 MiB),** again an explicit list simulated in the build: `apparmor`, `netplan.io`,
+`netplan-generator`, `python3-netplan`, `libnetplan1`, `python3-yaml`, `cloud-guest-utils`, `ssh-import-id`,
+`python3-distro`, `apt-listchanges`, `reportbug`, `python3-reportbug`, `python3-debianbts`, `python3-requests`,
+`python3-urllib3`, `python3-idna`, `python3-charset-normalizer`, `python3-chardet`, `python3-certifi`,
+`python3-apt`, `python-apt-common`, `python3-debian`, `python3-debconf`, `lsb-release`, `distro-info-data`. The
+simulation of the build refused `python3-cffi-backend` (`python3-cryptography`, which `scapy` needs, depends on it);
+`sgml-base` and `xml-core` stay, because removing them would remove `polkitd`. **Added (26, 20.3 MiB):** the packages
+above and their libraries.
+
+### Choices of the two Debian images
+
+| Question | `debian13-legacy` | `debian13-cloud` | Why they differ, if they do |
+| --- | --- | --- | --- |
+| DHCP client, IPv6 autoconfiguration, LLMNR, mDNS, NTP at boot | off | off | |
+| Frames sent at idle | none | none | |
+| Optional network services (SSH, DHCP, DNS, inetd, OpenVPN, Apache, BIND) | installed, disabled | installed, disabled | |
+| `rsyslog`, `cron`, `logrotate` | installed, disabled | installed, disabled (**new**) | |
+| Periodic timers | disabled (`systemd-tmpfiles-clean` stays) | same | |
+| Network configuration | `systemd-networkd`; `ifupdown` installed, `networking` disabled | `systemd-networkd`; no `ifupdown`, netplan purged (**new**) | `ifupdown` is part of the Debian installer's base |
+| DNS | `/etc/resolv.conf`, empty at boot | `systemd-resolved` (local stub), `bind-dynamic` for `dnsmasq` | resolver of the cloud base |
+| Kernel command line | `quiet systemd.show_status=true`, no `earlyprintk`, `net.ifnames=0` | same (**new**) | `root=/dev/sda1` against `PARTUUID`; `consoleblank=0` of the cloud base |
+| GRUB | timeout 0, style `menu`, `console serial` | same (terminal **new**) | |
+| Initramfs | `MODULES=dep`, `ahci`, `ata_piix`, `sd_mod` | `MODULES=dep`, the same and `virtio_pci`, `virtio_blk`, `virtio_scsi` (**new**) | disk of each profile |
+| `systemd-ssh-generator` | masked | masked (**new**) | |
+| AppArmor | not installed | purged (**new**) | |
+| Console log level | 3 | 3 | |
+| `getty@tty1` | kept | kept | |
+| Locale | `C.UTF-8`, `/etc/locale.conf` | same (file **new**) | |
+| `libnss-myhostname` | installed (**new**) | installed | |
+| Lab tools called by name | same set | same set | see the commands below |
+| Leftovers (reporting, cloud, dictionaries) | purged (dictionaries **new**) | purged (**new**) | |
+| Kernel | `linux-image-amd64` | `linux-image-cloud-amd64` | legacy hardware (IDE, e1000); the cloud kernel was not tried on it |
+| Swap | 579 MiB partition | none | disk layout of each base; removing it from the legacy image gained no boot time |
+| `discard` in `fstab`; `fstrim.timer` | no; disabled | yes; disabled | cloud base; not measured on running hosts |
+| APT: no Recommends, lists and caches removed | yes | yes | |
+| SSH: password login, one set of host keys per base image | yes | yes | |
+| Free space of the built image | `fstrim` (raw build disk) | zeroed then `fstrim` (qcow2 build disk) | build disk |
+| How the guest is set up | installer step replaced by a script | cloud-init, then a finalize service | installation method |
+| Size (RAW on disk) / time to login on the same day | 0.79 GiB / 7.2 s | 0.74 GiB / 6.1 s | kernel, disk and hardware |
+
+**Remaining package differences** come from the two bases and were left: on the legacy image only, the kernel, the BIOS
+GRUB, `ifupdown`, `busybox`, `dmidecode`, `eject`, `kbd`, `util-linux-extra` (`hwclock`), `wtmpdb` (`last`),
+`libpam-wtmpdb`, `dbus-user-session`, `libnss-systemd`, `debconf-i18n` and two libraries; on the cloud image only,
+the kernel, the cloud and EFI GRUB with the secure boot tools, `systemd-resolved`, `libnss-resolve`, `polkitd` and its
+libraries, `uuid-runtime`, `gdisk`, `dosfstools` and a few libraries (`python3-bcrypt`, `python3-cryptography`,
+`python3-cffi-backend`, `libyaml`, `sgml-base`, `xml-core`).
+
+### Checks of the delivered cloud image
+
+Built by `bash scripts/prepare.sh --system debian13-cloud --force` from commit `a636596` (about 2 min). RAW SHA-256:
+`769fdfd547754d38f885d4caccfc649ab4ab75db4a21d551c8dfe6dae465a2d2`.
+`prepare.sh --list`: `ttyS1 login: yes`, `quiet console: yes`, `guest agent: yes (restricted)`.
+
+- `scripts/measure-image.py images/debian13-cloud.raw --check`: **14 steps passed out of 14** (the 11 of IMG03, and
+  `rsyslog`, `cron`, `systemd-timesyncd`), with the same limits: for several services only the start of the unit.
+- The same throwaway machines as for the legacy image, with virtio disk and card, QEMU 11.1.3 with VDE, **all
+  passed**: `ttyS0` and `ttyS1` logins; startup disk and its status line (also without a startup disk); guest agent
+  (`guest-exec` refused); an `info` kernel message stays off the console; lab basics and aligned tools; two hosts on a
+  `vde_switch`: **no packet in 30 s of `tcpdump` while idle**, ping both ways, requests and replies captured.
+- Build through the local forward proxy (the cloud base uses HTTPS, so `CONNECT`): successful, no occurrence of the
+  proxy address in the RAW, no APT file naming a proxy. The build with a first version of the proxy, which refused
+  `CONNECT`, stopped after 23 s with the failure marker and restored the previous images.
+- **Not run:** any unit or integration test, QemuWeb itself, VirtualBox (the SATA driver is in the initramfs).
+
 ## Remaining limits
 
 - **Manual test:** the user ran the Web interface after the merge and validated it. VirtualBox is not tried.
@@ -223,8 +376,9 @@ A rebuild changes the identity of the base image: a saved session with working d
   during the build. To get a current base, delete the two files of `sources/debian13-cloud/` before a build. With
   `unattended-upgrades` removed, a host never updates itself.
 - **SSH host keys** are the same on every host of a base image (as before).
-- **Left as they are**, possible later gains: `grub-common.service` (about 0.2 s), `apparmor` (about 0.2 s),
-  `netplan.io` (no configuration left), the kernel command line (about 1.8 s of kernel time).
+- **Left as they are** on 26 November: `grub-common.service` (about 0.2 s), `apparmor`, `netplan.io` and the kernel
+  command line; the last three were handled on 1 December. No GRUB menu is shown (timeout 0). `MODULES=dep` ties the
+  initramfs to the hardware of the catalog, as on the legacy image.
 
 ## Journal
 
@@ -240,3 +394,6 @@ A rebuild changes the identity of the base image: a saved session with working d
   checkout, left unchanged), current Debian cloud image downloaded, image rebuilt with `--force` (successful at once,
   2 min 34 s), both images measured, `--check` 11 of 11, then the four tests above, all passed.
 - **26 November 2026:** merged into `main`, the tested image copied into `images/`; manual test validated by the user.
+- **1 December 2026** (IMG01 follow-up): alignment with `debian13-legacy`; reference and candidates measured, image
+  rebuilt (a first build stopped by the removal simulation on `python3-cffi-backend`), `earlyprintk` removed after the
+  check of the console, free space zeroed after the proxy check, delivered image measured and checked.

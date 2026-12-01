@@ -280,11 +280,17 @@ marks an image built earlier: rebuild it with `bash scripts/prepare.sh --system 
 **Lighter and quieter Debian 13 Cloud.** `debian13-cloud` starts no DHCP client, no IPv6 autoconfiguration and no
 network service, and no longer contains cloud-init, `unattended-upgrades`, `qemu-utils` or the locales (only
 `C.UTF-8`): see [Network and services of Debian 13 hosts](user-guide.md#network-and-services-of-debian-13-hosts).
-An image built earlier keeps the old behaviour: rebuild it with
+It has since been aligned with the legacy image below: quiet kernel with the status lines of systemd, initramfs built
+with `MODULES=dep` plus the virtio and SATA disk drivers, no AppArmor, netplan or cloud tools, the same lab tools
+(`dig` was missing), and no data of the build proxy left in the free blocks (see
+[image-debian13-cloud.md](image-debian13-cloud.md)). An image built earlier keeps the old behaviour: rebuild it with
 `bash scripts/prepare.sh --system debian13-cloud --force`; a saved session with working disks must then be discarded.
+`prepare.sh` reuses the base already downloaded in `sources/debian13-cloud/`: delete its two files to build from the
+current Debian one.
 
 **Lighter and quieter Debian 13 Legacy.** `debian13-legacy` behaves the same at boot (no DHCP client, no IPv6
-autoconfiguration, no network service; `rsyslog`, `cron` and `networking` are disabled too), shows no GRUB menu and
+autoconfiguration, no network service; `rsyslog`, `cron` and `networking` are disabled too), shows no GRUB menu,
+only the status lines of systemd on the console (`quiet systemd.show_status=true`), and
 has the quiet console, which images built before did not have although `--list` was meant to report it. The
 build selects no task, not even `standard`: the packages of the image are the base system, the list
 `pkgsel/include` of `scripts/prepare/debian13-legacy.sh` with their dependencies, and what the installer adds by

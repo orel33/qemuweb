@@ -486,8 +486,8 @@ drawn for a host without an address or whose agent has not started yet (the firs
 
 ### Network and services of Debian 13 hosts
 
-A freshly booted `debian13-cloud` or `debian13-legacy` host sends no frame: its interfaces are up, without any address. It runs no
-DHCP client, no IPv6 autoconfiguration (so no IPv6 link-local address), no LLMNR, mDNS or NTP, and no network
+A freshly booted `debian13-cloud` or `debian13-legacy` host sends no frame: its interfaces are up, without any
+address. It runs no DHCP client, no IPv6 autoconfiguration (so no IPv6 link-local address), no LLMNR, mDNS or NTP, and no network
 service. The startup script or the console configures the network, for example `ifconfig eth0 192.168.0.1/24`.
 Everything below is typed as `root` (or with `sudo`) and lasts as long as the host's working disk allows.
 
@@ -515,13 +515,18 @@ Everything below is typed as `root` (or with `sudo`) and lasts as long as the ho
 | Telnet and FTP | `inetutils-inetd` | a `telnet` or `ftp` line in `/etc/inetd.conf` |
 | VPN | `openvpn@<name>` | `/etc/openvpn/<name>.conf` |
 | Time synchronisation | `systemd-timesyncd` | a reachable NTP server |
-| System log files (`debian13-legacy`) | `rsyslog` | nothing; `/var/log/syslog` gets the messages sent from then on (earlier ones: `journalctl`) |
-| Scheduled jobs (`debian13-legacy`) | `cron` | a `crontab` |
+| System log files | `rsyslog` | nothing; `/var/log/syslog` gets the messages sent from then on (earlier ones: `journalctl`) |
+| Scheduled jobs | `cron` | a `crontab` |
 
 `debian13-legacy` also keeps `ifupdown`: its `networking` service is disabled and `/etc/network/interfaces` only
-describes `lo`; `ifup` and `ifdown` work for the interfaces you add there. Its boot shows no GRUB menu and no
-kernel message, only the status lines of systemd, up to `Finished ... Run start.sh` for the startup script (both
-Debian images keep the kernel messages in `dmesg`).
+describes `lo`; `ifup` and `ifdown` work for the interfaces you add there. `debian13-cloud` has no `ifupdown`.
+
+**At the boot,** the console of both images shows no GRUB menu and no kernel message (they stay in `dmesg`), only
+the status lines of systemd, up to `Finished ... Run start.sh` once the startup script has run.
+
+**Tools.** Both images have the same lab tools, among them `ip` and `ifconfig`, `ping`, `traceroute`, `tcpdump`,
+`nmap`, Scapy, `dig` and `nslookup`, `nc`, `socat`, `ethtool`, `iptables` and `nft`, `curl`, `wget`, `lynx`,
+`telnet`, `ftp`, `expect`, `screen`, `lsof`, `vim`, `nano` and the manual pages.
 
 The package lists are not in the image: run `apt update` before `apt install` (the host then needs access to the
 Debian mirrors).
