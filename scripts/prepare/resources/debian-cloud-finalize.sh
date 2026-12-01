@@ -146,7 +146,13 @@ test ! -s /etc/machine-id
 test "$(readlink /var/lib/dbus/machine-id)" = /etc/machine-id
 
 # Discard the free blocks: the build disk passes them on (discard=unmap), so the RAW image has holes there.
+# fstrim alone is not enough: the build disk is a qcow2 overlay with 64 KiB clusters, and a free block that
+# shares its cluster with used ones keeps the deleted data, the build proxy (with its password, if any) among
+# it. So the free space is first overwritten with zeros (detect-zeroes=unmap: the build disk does not grow).
 rm -f /usr/local/sbin/qemuweb-image-finalize
+dd if=/dev/zero of=/zero-fill bs=1M status=none 2>/dev/null || true
+sync
+rm -f /zero-fill
 sync
 fstrim -av
 
