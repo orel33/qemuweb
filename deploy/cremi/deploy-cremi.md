@@ -368,7 +368,7 @@ If `install` says that `/etc/qemuweb/server.args` exists and differs, an earlier
 (`sudoedit`), then run `./scripts/qwctl.sh install server --force` without the options of the server. If the server does not start after step 4, `./scripts/qwctl.sh logs server 40` gives the reason; the options are corrected in `/etc/qemuweb/server.args`.
 To go back, restore the two old unit files from the output kept above (`sudoedit`), then `sudo systemctl daemon-reload`.
 
-### Upgrading past 0.9.9: rebuild the debian13-legacy image (IMG01)
+### Upgrading past 0.9.10: rebuild the debian13-legacy image (IMG01)
 
 Needed only where `debian13-legacy` is installed. Images are not in Git: after the update of the code, rebuild it
 where the runners read their images (`/srv/qemuweb` here), as the account that owns `images/`, while no host uses

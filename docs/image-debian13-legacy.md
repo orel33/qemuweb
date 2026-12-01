@@ -275,6 +275,9 @@ parsing of `measure-image.py`.
   `non-free-firmware` in the APT sources.
 - A rebuild changes the identity of the base image: a saved session with working disks must then be loaded without
   them.
+- The branch starts from `29b7e20`; `main` has since got release 0.9.10. At the merge,
+  `deploy/cremi/deploy-cremi.md` has one conflict: both added an upgrade section at the same place (keep both, the
+  IMG01 one first).
 
 ## Journal
 
