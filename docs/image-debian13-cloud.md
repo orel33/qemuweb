@@ -14,7 +14,7 @@ hand). A **Services** tab in Host Settings (roadmap HSV01) comes later.
 | 1 | Disable the optional services, remove what is not needed | **Done** (build scripts) |
 | 2 | Rebuild and measure again, run four tests | **Done** (26 November 2026, in the task worktree, current Debian cloud image) |
 | 3 | Validation by the user: manual test of the Web interface, merge | **Done** (26 November 2026) |
-| 4 | Alignment with `debian13-legacy` (IMG01), rebuild and checks on throwaway machines | **Done** (1 December 2026); tests and manual validation to do |
+| 4 | Alignment with `debian13-legacy` (IMG01), rebuild and checks on throwaway machines | **Done** (1 December 2026); tests passed and merged on 2 December 2026, released in **0.9.11** |
 | - | Services tab in Host Settings (HSV01) | Not part of IMG03 |
 
 Roadmap code of this work: **IMG03** (IMG01 is about `debian13-legacy`).
@@ -367,7 +367,7 @@ Built by `bash scripts/prepare.sh --system debian13-cloud --force` from commit `
 - Build through the local forward proxy (the cloud base uses HTTPS, so `CONNECT`): successful, no occurrence of the
   proxy address in the RAW, no APT file naming a proxy. The build with a first version of the proxy, which refused
   `CONNECT`, stopped after 23 s with the failure marker and restored the previous images.
-- **Not run:** any unit or integration test, QemuWeb itself, VirtualBox (the SATA driver is in the initramfs).
+- **Not run by the task:** any unit or integration test, QemuWeb itself, VirtualBox (the SATA driver is in the initramfs). The orchestrator ran the suites afterwards: see [image-debian13-legacy.md](image-debian13-legacy.md#tests).
 
 ## Remaining limits
 

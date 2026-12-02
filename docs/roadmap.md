@@ -561,7 +561,7 @@ personal runner and any guest access exist only for trusted users.
 
 ## Milestone 9: load and quality
 
-- [ ] **IMG01** (M) A lighter, faster `debian13-legacy` image, before LOD01 (smaller guests mean more sessions per
+- [x] **IMG01** (M) A lighter, faster `debian13-legacy` image, before LOD01 (smaller guests mean more sessions per
   runner). Goals: the shortest possible boot, the smallest footprint, and **no spontaneous network traffic**: a
   `tcpdump` on a freshly booted, idle host must show nothing, so that a student's capture only shows what the lab
   generates. Work:
@@ -583,7 +583,7 @@ personal runner and any guest access exist only for trusted users.
   - Check the five demos (`lan`, `gw0`, `gw1`, `dmz0`, `dmz1`) and the startup scripts still work, and that a rebuilt image
     changes the hash that session archives compare (`prepare.sh --hash`).
   - Apply the same to `debian13-cloud` afterwards if it pays off; Alpine and OpenWrt are already light.
-  - **Done in the task branch, to be validated by hand** (1 December 2026, report
+  - **Delivered in 0.9.11** (1 and 2 December 2026, report
     [image-debian13-legacy.md](image-debian13-legacy.md)): login in 7.2 s instead of 15.6 s, RAW image 0.79 GiB on
     disk instead of 1.84, `/` 747 MiB instead of 1284, no frame sent at idle (19 before). No `standard` task
     (explicit package list), services installed disabled (`bind9` and `vim` added, `rsyslog` and `cron` disabled,
@@ -592,8 +592,9 @@ personal runner and any guest access exist only for trusted users.
   - **`debian13-cloud` aligned** on the same choices, with its own measurements
     ([image-debian13-cloud.md](image-debian13-cloud.md)): login in 6.1 s instead of 8.1 to 8.5 s on the same day and
     base, same lab tools on both images, missing `dig` and build proxy left in free blocks fixed.
-  - Checked on throwaway machines. The tests run on the first delivery found the hidden status lines (since fixed);
-    unit and integration tests not run on the delivered images, the Web interface not tried.
+  - Checked on throwaway machines. The tests run on the first delivery found the hidden status lines (since fixed); the
+    ten suites then passed on the delivered images, the user measured 9 s (cloud) and 10 s (legacy) on the QemuWeb
+    server. VirtualBox not tried. The Host Log of a host now gives its boot time (`# Boot time: 7.2 s (login prompt)`).
 - [x] **IMG02** (S) A quiet serial console on the `debian13-*` images. Lower the kernel console log level so that kernel
   messages no longer scroll over `ttyS0` (and `ttyS1`) while a student works; they stay in `dmesg`. `prepare.sh` writes
   `/etc/sysctl.d/10-console.conf` with `kernel.printk = 3 4 1 3` into both Debian images (`debian13-legacy` and `debian13-cloud`).

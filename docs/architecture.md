@@ -383,7 +383,7 @@ The server is split into layers with one-way dependencies:
 | `runner/launch-preview.js` | Settings, storage paths and commands a host would use, without starting it. |
 | `runner/engines/` | QEMU, QEMU monitor (HMP), VirtualBox, child process exit. |
 | `runner/network/` | NIC MAC and port assignment; VDE switch and its `vdeterm` terminal. |
-| `runner/console/` | Guest serial consoles (one per channel) and startup hook marker filtering. |
+| `runner/console/` | Guest serial consoles (one per channel), startup hook marker filtering, and the boot time line of the Host Log (`boot-time.js`). |
 | `common/console-id.js` | Console IDs (node ID, `:1` for the second serial port); also served to the browser at `/console-id.js`. |
 | `runner/media/` | Working disks, startup ISO, startup files and base image hashes. |
 | `runner/preflight.js`, `runner/resources.js`, `runner/metrics.js`, `runner/runner-status.js` | Executable checks; CPU and memory sampling; the `runner.status` process view (ADM04). |

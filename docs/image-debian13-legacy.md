@@ -18,8 +18,8 @@ frame**. No optional network service started at boot (each can still be started 
 | 2 | Rebuild, measure again, check on throwaway machines | **Done** (1 December 2026, in the task worktree) |
 | 3 | Tests on the first delivery, run by the orchestrator with the user's approval | 6 suites passed, `check-host-debian13-legacy` **failed** (status lines hidden) |
 | 4 | Status lines shown again, alignment with the cloud image, rebuild, checks on throwaway machines | **Done** (1 December 2026) |
-| 5 | Tests on the delivered images | **Not run** (they need the user's order) |
-| 6 | Validation by the user: manual test of the Web interface, merge | **To do** |
+| 5 | Tests on the delivered images | **Passed** (2 December 2026, with the user's approval): the ten suites listed below on the task branch, then `unit` (837) and `check-runner`, `check-runner-manual`, `admin` on the merged `main` |
+| 6 | Validation by the user: manual test, merge | **Done** (2 December 2026): measured on the QemuWeb server (9 s cloud, 10 s legacy), merged into `main`, released in **0.9.11** |
 
 ## Method
 
@@ -259,9 +259,12 @@ approval, and reported: `unit` (830 of 830), `check-console`, `check-network-deb
 `two-hosts-stop-resume`, `four-hosts-startup` and `session-reconnect` **passed**; `check-host-debian13-legacy`
 **failed** at the first boot (see choice A), so its Reboot and Stop/Resume parts did not run.
 
-**On the delivered images no unit or integration test was run, and QemuWeb was never started** by this task. One
-unit test was added (`prepare-network.test.js`: the failure pattern of the guest setup and the end of the build). To
-run on the user's order, with both new images in the `images/` of the tested tree:
+**On the delivered images** (commit `98485d1`, legacy `27ac3558...`, cloud `769fdfd5...`) the orchestrator ran, on
+2 December 2026 with the user's approval, the ten suites below: **all passed** (`unit` 830 of 830). On the merged `main`
+(`6cfb513`, then `884fa3f` for the release), `unit` passed (837 of 837) and so did `check-runner`,
+`check-runner-manual` and `admin`. One unit test was added by this task (`prepare-network.test.js`: the failure
+pattern of the guest setup and the end of the build). The suites, with both new images in the `images/` of the tested
+tree:
 
 ```sh
 ./scripts/run-tests.sh unit
