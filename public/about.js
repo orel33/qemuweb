@@ -2,7 +2,7 @@
 // its entrance and bursts into confetti (again on each click on it). Nothing moves with reduced motion.
 
 // The version of package.json (checked by a unit test: update both at a release).
-export const VERSION = '0.9.9';
+export const VERSION = '0.9.11';
 const REPOSITORY = 'https://github.com/orel33/qemuweb';
 const AUTHOR = 'aurelien.esnard@u-bordeaux.fr';
 

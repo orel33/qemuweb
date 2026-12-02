@@ -1,10 +1,10 @@
 # QemuWeb : feuille de route pour décideurs
 
-De la version 0.9.10 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [roadmap.md](roadmap.md), en français à la demande du responsable du projet ; le détail technique de chaque tâche est dans ce fichier.
+De la version 0.9.11 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [roadmap.md](roadmap.md), en français à la demande du responsable du projet ; le détail technique de chaque tâche est dans ce fichier.
 
 ## En bref
 
-- **Aujourd'hui (0.9.10)** : le serveur tourne au CREMI derrière Apache et OpenID, avec un runner local, un runner distant validé et les consoles par WebSocket à travers le relais. Livré depuis la 0.9.0 : la capture de trafic (fichier PCAP et vue `tcpdump`), un seul menu Load et un seul Save avec des exemples du serveur, la page d'administration en onglets, le moteur VirtualBox réparé avec un sélecteur de moteur, et la construction des quatre images derrière le proxy du CREMI. Il reste réservé à des utilisateurs de confiance : pas de quotas, de limitation des commandes ni d'isolation des machines.
+- **Aujourd'hui (0.9.11)** : le serveur tourne au CREMI derrière Apache et OpenID, avec un runner local, un runner distant validé et les consoles par WebSocket à travers le relais. Livré depuis la 0.9.0 : la capture de trafic (fichier PCAP et vue `tcpdump`), un seul menu Load et un seul Save avec des exemples du serveur, la page d'administration en onglets, le moteur VirtualBox réparé avec un sélecteur de moteur, et la construction des quatre images derrière le proxy du CREMI. Il reste réservé à des utilisateurs de confiance : pas de quotas, de limitation des commandes ni d'isolation des machines.
 - **1.0 : ouvrir à une promo entière** (environ 30 sessions simultanées) sans faire confiance aux utilisateurs : sécurité, exploitation sans surprise, test de charge, et la capture de trafic, fonction phare pour les TP de réseau.
 - **1.1 à 1.3 : confort et portée** : services d'un hôte, interface retravaillée, runners sur les postes de TP, davantage de systèmes invités.
 - **2.0 : au-delà des consoles série** : affichage graphique (Windows, bureaux Linux), conteneurs Docker, macOS.
@@ -30,6 +30,7 @@ De la version 0.9.10 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de 
 | **0.9.8** | **Observation et contrôle cohérents** : la console flottante, sa position, la disposition des nœuds, le zoom et le style des liens suivent celui qui pilote ; l'admin qui prend le contrôle agit comme l'étudiant (Load et Save compris), l'étudiant est en lecture seule pendant ce temps ; **session implicite** et un seul bouton **Reset session** ; identifiants de 8 caractères ; page Admin : colonnes Session et Runner, état d'un runner, logs redimensionnables |
 | **0.9.9** | **Image `debian13-cloud` allégée et silencieuse** : aucune trame envoyée au repos, services réseau installés mais désactivés (Apache et BIND ajoutés), image RAW réduite de 1,33 à 0,74 Gio, démarrage plus rapide ; script de mesure (`IMG03`) |
 | **0.9.10** | **Vue graphique retravaillée**, ouverte par défaut : jusqu'à 12 consoles flottantes, ouvertes près de leur nœud et redimensionnables ; boutons sur les cartes (démarrer, arrêter, console, réglages, nouvelle carte réseau, prise) ; câble tiré à la souris ; le réseau d'un hôte ne change qu'à l'arrêt ; une carte réseau garde son adresse MAC ; administration : onglet Server et chemins utilisés ; licence MIT |
+| **0.9.11** | **Images Debian allégées** (legacy et cloud) : environ 7 s et 6 s jusqu'à l'invite de connexion (15,6 s avant pour legacy), aucune trame au repos, services réseau installés mais désactivés, journal de l'hôte avec son temps de démarrage ; consoles flottantes transparentes, boutons à espacement unique, page graphique affichée d'un coup ; `demo.sh` sur le port 3002. **Les deux images doivent être reconstruites.** |
 
 ## Décisions attendues
 

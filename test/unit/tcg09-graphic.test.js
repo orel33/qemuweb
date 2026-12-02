@@ -209,7 +209,7 @@ test('Host Settings adds an interface with the button and icon of the host cards
 test('the page always opens on the Graphic view, whatever view was saved; the rest of the saved view is restored', () => {
   const workspace = fs.readFileSync('public/workspace.js', 'utf8');
   assert.match(workspace, /applyView\(\{\.\.\.view, mode: 'graphic', linkStyle: graphicLinkPreference\(\)\}\);/);
-  assert.match(workspace, /if \(!store\.graphicVisible\) setGraphicView\(true\);\s*publishView\(\);/);
+  assert.match(workspace, /if \(!store\.graphicVisible\) setGraphicView\(true\);\s*pageReady\('view'\);\s*publishView\(\);/);
 });
 
 test('the cards stay put when a cable, an interface or a node changes: those never placed are pinned first', () => {
