@@ -4,7 +4,7 @@ QemuWeb is a web platform for **network labs**. Students create Linux machines (
 them with VDE switches and work on their serial consoles, all from a browser. Each student has one persistent
 session; teachers observe it, take control to help, and clean up at the end of the lab.
 
-![QemuWeb: the network graph and the serial console of a host in the lan example](docs/img/screenshot.png)
+![QemuWeb: the network graph and the serial console of a host in the lan example](docs/img/overview.png)
 
 ## What it does
 
