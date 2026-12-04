@@ -409,7 +409,8 @@
         const sw = byId(switchId);
         const port = machine.networkInterfaces?.[index]?.port;
         const addresses = addressesOf(machine, index);
-        return `eth${index}: ${sw ? `${sw.hostname}${port == null ? '' : ` port ${port}`}` : 'not connected'}${addresses.length ? ` · ${addresses.join(' ')}` : ''}`;
+        const target = switchId === 'nat' ? 'Internet (NAT)' : (sw ? `${sw.hostname}${port == null ? '' : ` port ${port}`}` : 'not connected');
+        return `eth${index}: ${target}${addresses.length ? ` · ${addresses.join(' ')}` : ''}`;
       });
     return {
       kind: isSwitch ? 'VDE switch' : (machine.osHint || 'Host'),

@@ -43,6 +43,17 @@
       "image:vbox": "images/alpine.vdi",
       "guestAgent:qemu": true
     },
+    "alpine-arm64": {
+      "basedOn": "default",
+      "label": "Alpine Linux 3.24 (ARM64)",
+      "arch:qemu": "aarch64",
+      "firmware:qemu": "efi",
+      "extraOptions:qemu": ["-machine", "virt", "-cpu", "host", "-nic", "none"],
+      "memory": 512,
+      "image:qemu": "images/alpine-arm64.raw",
+      "image:vbox": "images/alpine-arm64.vdi",
+      "guestAgent:qemu": true
+    },
     "debian13-cloud": {
       "basedOn": "default",
       "label": "Debian 13 Cloud",
@@ -52,6 +63,17 @@
       "serialPorts:qemu": ["ttyS0", "ttyS1"],
       "guestAgent:qemu": true
     },
+    "debian13-cloud-arm64": {
+      "basedOn": "default",
+      "label": "Debian 13 Cloud (ARM64)",
+      "arch:qemu": "aarch64",
+      "firmware:qemu": "efi",
+      "extraOptions:qemu": ["-machine", "virt", "-cpu", "host", "-nic", "none"],
+      "memory": 1024,
+      "image:qemu": "images/debian13-cloud-arm64.raw",
+      "image:vbox": "images/debian13-cloud-arm64.vdi",
+      "guestAgent:qemu": true
+    },
     "openwrt": {
       "basedOn": "default",
       "label": "OpenWrt 25.12 x86-64",
@@ -59,6 +81,20 @@
       "image:qemu": "images/openwrt.raw",
       "image:vbox": "images/openwrt.vdi",
       "guestAgent:qemu": true
+    },
+    "container": {
+      "basedOn": "default",
+      "label": "OCI Container (b2c)",
+      "arch:qemu": "auto",
+      "memory": 1024,
+      "cpus": 2,
+      "boot:qemu": "kernel",
+      "kernel:qemu": "images/b2c/linux-x86_64-qemu",
+      "initrd:qemu": "images/b2c/initramfs.linux_amd64.cpio.xz",
+      "image:qemu": "images/container.raw",
+      "image:vbox": "images/container.vdi",
+      "containerImage:qemu": "docker.io/library/alpine:3.20",
+      "guestAgent:qemu": false
     }
   }
 }

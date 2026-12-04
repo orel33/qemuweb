@@ -44,12 +44,19 @@ function createLifecycle(ctx) {
     if (resume && (!node.runDisk || !fs.existsSync(node.runDisk))) throw new Error('The current host disk was not found.');
     if (!['qemu', 'vbox'].includes(selectedEngine)) throw new Error('Unknown engine.');
     requireSessionEngine(selectedEngine);
-    const acceleration = selectedEngine.startsWith('qemu') ? qemuAcceleration(selectedEngine) : null;
-    refuseKvmConflict(node, selectedEngine, acceleration);
     const image = resume ? node.selectedImage : imageById(imageId);
     if (!image) throw new Error('Unknown system in config.json.');
+    const acceleration = selectedEngine.startsWith('qemu') ? qemuAcceleration(selectedEngine, image.arch) : null;
+    refuseKvmConflict(node, selectedEngine, acceleration);
     if (!fs.existsSync(imagePath(image.images.raw))) throw new Error(`RAW image for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
-    if (selectedEngine === 'vbox' && !fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
+    if (selectedEngine === 'vbox') {
+      if (image.boot === 'kernel' || image.id === 'container') throw new Error('OCI Container hosts (b2c direct kernel boot) are only supported with QEMU.');
+      if (!fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
+    }
+    if (selectedEngine.startsWith('qemu') && image.boot === 'kernel') {
+      if (image.kernel && !fs.existsSync(imagePath(image.kernel))) throw new Error(`Kernel for ${image.label} is missing (${image.kernel}); run bash scripts/prepare.sh --system ${image.id}.`);
+      if (image.initrd && !fs.existsSync(imagePath(image.initrd))) throw new Error(`Initramfs for ${image.label} is missing (${image.initrd}); run bash scripts/prepare.sh --system ${image.id}.`);
+    }
     node.guestMedia = readStartupFiles(startupDirectory(node));
     if (options.startupDiskEnabled !== undefined) {
       if (typeof options.startupDiskEnabled !== 'boolean') throw new Error('Invalid startup CD-ROM option.');
@@ -121,11 +128,14 @@ function createLifecycle(ctx) {
 
   function validateRestartPrerequisites(node) {
     requireSessionEngine(node.engine);
-    if (node.engine.startsWith('qemu')) qemuAcceleration(node.engine);
-    refuseKvmConflict(node, node.engine, node.engine.startsWith('qemu') ? 'kvm' : null);
     const image = node.selectedImage;
+    const accel = node.engine.startsWith('qemu') ? qemuAcceleration(node.engine, image?.arch) : null;
+    refuseKvmConflict(node, node.engine, accel);
     if (!fs.existsSync(imagePath(image.images.raw))) throw new Error(`RAW image for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
-    if (node.engine === 'vbox' && !fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
+    if (node.engine === 'vbox') {
+      if (image.boot === 'kernel' || image.id === 'container') throw new Error('OCI Container hosts (b2c direct kernel boot) are only supported with QEMU.');
+      if (!fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
+    }
     for (const nic of node.networkInterfaces) validateNetworkInterfaces([nic.switchId], node.engine);
   }
 
@@ -208,19 +218,34 @@ function createLifecycle(ctx) {
           }
         }
       } else {
-        try {
-          appendLog(node, '$ QEMU monitor: system_powerdown');
-          await sendMonitorCommand(node, 'system_powerdown');
-          await waitForChildExit(current, 10000);
-        } catch (error) {
-          if (options.forceOnTimeout === false) throw new Error(`Host did not power off gracefully: ${error.message}`);
-          appendLog(node, `# Graceful QEMU shutdown failed: ${error.message}; sending SIGTERM`);
+        const isKernelBoot = node.selectedImage?.boot === 'kernel' || node.qemuOptions?.boot === 'kernel' || node.selectedImage?.id === 'container';
+        if (isKernelBoot) {
+          // Direct kernel boot hosts (b2c) run a minimal initramfs without an ACPI daemon:
+          // SIGTERM makes QEMU flush its block devices and exit cleanly without a 10s ACPI timeout.
+          appendLog(node, '# Direct kernel boot host without ACPI: terminating QEMU cleanly with SIGTERM');
           current.kill('SIGTERM');
-          try { await waitForChildExit(current, 2000); }
-          catch (_) {
-            appendLog(node, '$ signal sent to qemu-system-x86_64: SIGKILL');
+          try { await waitForChildExit(current, 5000); }
+          catch (error) {
+            if (options.forceOnTimeout === false) throw new Error(`Host did not power off gracefully: ${error.message}`);
+            appendLog(node, '$ signal sent to QEMU: SIGKILL');
             current.kill('SIGKILL');
             await waitForChildExit(current, 5000);
+          }
+        } else {
+          try {
+            appendLog(node, '$ QEMU monitor: system_powerdown');
+            await sendMonitorCommand(node, 'system_powerdown');
+            await waitForChildExit(current, 10000);
+          } catch (error) {
+            if (options.forceOnTimeout === false) throw new Error(`Host did not power off gracefully: ${error.message}`);
+            appendLog(node, `# Graceful QEMU shutdown failed: ${error.message}; sending SIGTERM`);
+            current.kill('SIGTERM');
+            try { await waitForChildExit(current, 2000); }
+            catch (_) {
+              appendLog(node, '$ signal sent to QEMU: SIGKILL');
+              current.kill('SIGKILL');
+              await waitForChildExit(current, 5000);
+            }
           }
         }
       }
@@ -260,7 +285,7 @@ function createLifecycle(ctx) {
     node.machine = null;
     node.activeConfig = null;
     if (current && current.kind !== 'vbox') {
-      appendLog(node, '$ force kill qemu-system-x86_64: SIGKILL');
+      appendLog(node, '$ force kill QEMU: SIGKILL');
       current.kill('SIGKILL');
       try { await waitForChildExit(current, 5000); } catch (_) {}
     }

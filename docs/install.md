@@ -71,6 +71,23 @@ VirtualBox is optional: install it separately to provide `VBoxManage` (see
 interface when `VBoxManage` is unavailable (the **Engine** select of the header, next to the
 title, offers it only when the server has `VBoxManage`).
 
+### macOS (Apple Silicon / ARM64)
+
+QemuWeb also runs natively on **Apple Silicon (ARM64) macOS** using QEMU with **HVF** hardware acceleration:
+
+```sh
+brew install bash node qemu vde cdrtools
+git clone https://github.com/orel33/qemuweb.git && cd qemuweb
+npm ci
+bash scripts/prepare.sh --system alpine-arm64          # or debian13-cloud-arm64
+./scripts/user.sh add alice
+./start.sh
+```
+
+- `qemu-system-aarch64` uses Apple Hypervisor Framework (`-accel hvf`) and Homebrew's EDK2 UEFI firmware (`edk2-aarch64-code.fd`, auto-detected via `QEMU_EFI_AARCH64`).
+- `mkisofs` (from `cdrtools`) is automatically used when `genisoimage` is not installed.
+- x86_64 guest profiles remain runnable under QEMU software emulation (`TCG`).
+
 ## Starting the server and the runner by hand
 
 `./start.sh` is the same as these two commands, run in two terminals from the

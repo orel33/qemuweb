@@ -83,15 +83,80 @@ make_vdi() {
 }
 
 prep_acceleration() {
+  local target_arch="${1:-x86_64}"
+  local host_arch
+  host_arch="$(uname -m)"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    if [[ ( "$target_arch" == aarch64 || "$target_arch" == arm64 ) && ( "$host_arch" == arm64 || "$host_arch" == aarch64 ) ]]; then
+      printf 'hvf'
+    elif [[ "$target_arch" == x86_64 && "$host_arch" == x86_64 ]]; then
+      printf 'hvf'
+    else
+      printf 'tcg'
+    fi
+    return 0
+  fi
   # Avoid nested KVM when VirtualBox is already running; otherwise use KVM when
-  # available and fall back to QEMU's software emulation.
+  # available and host architecture matches target architecture.
   if command -v VBoxManage >/dev/null 2>&1 && [[ -n "$(VBoxManage list runningvms 2>/dev/null || true)" ]]; then
     printf 'tcg'
   elif [[ -r /dev/kvm && -w /dev/kvm ]]; then
-    printf 'kvm'
+    if [[ ( "$target_arch" == aarch64 || "$target_arch" == arm64 ) && ( "$host_arch" == arm64 || "$host_arch" == aarch64 ) ]]; then
+      printf 'kvm'
+    elif [[ "$target_arch" == x86_64 && "$host_arch" == x86_64 ]]; then
+      printf 'kvm'
+    else
+      printf 'tcg'
+    fi
   else
     printf 'tcg'
   fi
+}
+
+find_edk2_firmware() {
+  local candidate
+  for candidate in \
+    "${QEMU_EFI_AARCH64:-}" \
+    /opt/homebrew/share/qemu/edk2-aarch64-code.fd \
+    /usr/local/share/qemu/edk2-aarch64-code.fd \
+    /usr/share/qemu-efi-aarch64/QEMU_EFI.fd \
+    /usr/share/AAVMF/AAVMF_CODE.fd \
+    /usr/share/edk2/aarch64/QEMU_EFI.silent.fd \
+    /usr/share/edk2/aarch64/QEMU_EFI.fd; do
+    if [[ -n "$candidate" && -r "$candidate" ]]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  echo 'ARM64 UEFI firmware (edk2-aarch64-code.fd / QEMU_EFI.fd) not found.' >&2
+  return 1
+}
+
+# Portable helpers for macOS (BSD) and Linux (GNU) coreutils.
+base64_encode_file() {
+  base64 < "$1" | tr -d '\n'
+}
+
+sha256_sum() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"
+  else shasum -a 256 "$@"; fi
+}
+
+sha512_check() {
+  if command -v sha512sum >/dev/null 2>&1; then sha512sum -c "$@"
+  else shasum -a 512 -c "$@"; fi
+}
+
+file_size_bytes() {
+  if stat -c %s "$1" 2>/dev/null; then return 0
+  elif stat -f %z "$1" 2>/dev/null; then return 0
+  else echo 0; fi
+}
+
+genisoimage_cmd() {
+  if command -v genisoimage >/dev/null 2>&1; then printf 'genisoimage'
+  elif command -v mkisofs >/dev/null 2>&1; then printf 'mkisofs'
+  else echo 'Required preparation tool not found: genisoimage or mkisofs' >&2; return 1; fi
 }
 
 # ---------------------------------------------------------------------------
@@ -173,10 +238,19 @@ guest_proxy_url() {
     *)
       if (( PREPARE_IPV6 )); then
         # -6: the IPv6 address of the proxy (an IPv4-mapped answer is not one)
-        ip=$(getent ahostsv6 "$host" 2>/dev/null | awk 'NR == 1 {print $1; exit}')
+        if command -v getent >/dev/null 2>&1; then
+          ip=$(getent ahostsv6 "$host" 2>/dev/null | awk 'NR == 1 {print $1; exit}')
+        else
+          ip=$(python3 -c 'import socket,sys; info=socket.getaddrinfo(sys.argv[1],None,socket.AF_INET6); print(info[0][4][0])' "$host" 2>/dev/null || true)
+        fi
         if [[ -n "$ip" && "$ip" != ::ffff:* ]]; then ip="[$ip]"; else ip="$host"; fi
       elif [[ "$host" == *[!0-9.]* ]]; then
-        ip=$(getent ahostsv4 "$host" 2>/dev/null | awk 'NR == 1 {print $1; exit}'); [[ -n "$ip" ]] || ip="$host"
+        if command -v getent >/dev/null 2>&1; then
+          ip=$(getent ahostsv4 "$host" 2>/dev/null | awk 'NR == 1 {print $1; exit}')
+        else
+          ip=$(python3 -c 'import socket,sys; info=socket.getaddrinfo(sys.argv[1],None,socket.AF_INET); print(info[0][4][0])' "$host" 2>/dev/null || true)
+        fi
+        [[ -n "$ip" ]] || ip="$host"
       else
         ip="$host"
       fi ;;
@@ -523,7 +597,7 @@ watch_vm() {
   while :; do
     alive=1
     kill -0 "$pid" 2>/dev/null || alive=0
-    size=$(stat -c %s "$log" 2>/dev/null || echo 0)
+    size=$(file_size_bytes "$log")
     if (( size != last_size )); then
       last_size=$size; last_growth=$SECONDS; stall_warned=0
       serial_strip < "$log" | tr -d ' \t\n' > "$norm"

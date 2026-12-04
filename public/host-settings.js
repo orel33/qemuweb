@@ -49,7 +49,10 @@ function machineDialogName(machine) {
 
 function defaultSettings(machine) {
   const profile = store.images.find(item => item.id === machine.imageId);
-  return profile ? {memory: profile.memory, cpus: profile.cpus, clock: profile.clock, serialPorts: profile.serialPorts} : {};
+  if (!profile) return {};
+  const settings = {memory: profile.memory, cpus: profile.cpus, clock: profile.clock, serialPorts: profile.serialPorts};
+  if (profile.containerImage) settings.containerImage = profile.containerImage;
+  return settings;
 }
 function getMachineSettings(machine) {
   if (!machine.settingsLoaded) {
@@ -153,6 +156,9 @@ export async function renderQemuOptions() {
   optionsStatus.textContent = '';
   clearStartupTemplateError();
   const image = store.images.find(item => item.id === machine.imageId);
+  const targetAccel = image?.qemuAcceleration || store.qemuAcceleration || 'kvm';
+  const qemuOpt = engineSelect?.querySelector('option[value="qemu"]');
+  if (qemuOpt) qemuOpt.textContent = `QEMU · ${String(targetAccel).toUpperCase()}`;
   settingsTitle.textContent = creating ? 'Add a new host' : `Host Settings · ${machineDialogName(machine)}`;
   settingsEditable.replaceChildren();
   settingsFixed.replaceChildren();
@@ -232,6 +238,11 @@ export async function renderQemuOptions() {
         const selectedImage = store.images.find(item => item.id === value);
         machine.osHint = selectedImage?.label || 'System';
         machine.hasDifferentialDisk = !!selectedImage?.hasDifferentialDisk;
+        if (selectedImage?.boot === 'kernel' || selectedImage?.containerImage) {
+          if (!machine.interfaces || !machine.interfaces.length || (machine.interfaces.length === 1 && machine.interfaces[0] === null)) {
+            machine.interfaces = ['nat'];
+          }
+        }
         renderQemuOptions();
       }
     });
@@ -311,6 +322,7 @@ export function renderNicControls(machine, list = nicList, addButton = addNic, o
     const label = document.createElement('span'); label.textContent = `Ethernet ${index}`;
     const select = document.createElement('select'); select.setAttribute('aria-label', `Ethernet interface ${index} switch`); select.disabled = locked;
     const disconnected = document.createElement('option'); disconnected.value = ''; disconnected.textContent = 'Disconnected'; select.append(disconnected);
+    const nat = document.createElement('option'); nat.value = 'nat'; nat.textContent = 'Internet (NAT)'; select.append(nat);
     for (const sw of machines.values()) if (sw.kind === 'switch') {
       const option = document.createElement('option'); option.value = sw.id; option.textContent = `${sw.hostname}${sw.running ? '' : ' (stopped)'}`; select.append(option);
     }
@@ -341,7 +353,7 @@ export async function openHostSettingsCreate() {
   const imageId = current?.kind === 'host' ? current.imageId : store.images[0]?.id;
   const image = store.images.find(item => item.id === imageId);
   const hostname = nextMachineName('host');
-  const interfaces = [null];
+  const interfaces = (image?.boot === 'kernel' || image?.containerImage) ? ['nat'] : [null];
   hostSettingsDraft = {
     id: newNodeId('host'),
     isNew: true, kind: 'host', hostname, imageId,

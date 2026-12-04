@@ -19,7 +19,7 @@ if prepare_sources; then
   fetch_file "$url/$iso" "$source_dir/$iso"
   fetch_file "$url/$iso.sha256" "$source_dir/$iso.sha256"
   # Do not build from an ISO unless its publisher-provided checksum matches.
-  (cd "$source_dir" && sha256sum -c "$iso.sha256")
+  (cd "$source_dir" && sha256_sum -c "$iso.sha256")
 fi
 if ! prepare_images; then exit 0; fi
 if [[ "${QEMUWEB_PREPARE_FORCE:-0}" != 1 ]]; then
@@ -43,11 +43,12 @@ if [[ ! -s "$raw" ]]; then
   guest_script="$temp_dir/alpine-prepare.sh"
   # The script that runs inside the temporary Alpine VM (see lib/guest-scripts.sh), with the proxy if any.
   alpine_guest_script "$guest_script"
-  payload="$(base64 -w 0 "$guest_script")"
+  payload="$(base64_encode_file "$guest_script")"
   # Boot the installer with a temporary user-mode NIC for package/repository
   # access; this is only for image preparation, not the resulting LAN topology.
+  qemu_pid=''
   qemu-img create -f raw "$disk" 2G
-  qemu-system-x86_64 -machine q35 -accel "$(prep_acceleration)" -m 768 -smp 1 \
+  qemu-system-x86_64 -machine q35 -accel "$(prep_acceleration x86_64)" -m 768 -smp 1 \
     -display none -monitor none -serial "unix:$serial_socket,server=on,wait=off" -no-reboot \
     -drive "file=$disk,if=virtio,format=raw" \
     -drive "file=$source_dir/$iso,media=cdrom,readonly=on" -boot order=d \
@@ -87,9 +88,12 @@ def wait_for(patterns):
             try: chunk = sock.recv(4096)
             except TimeoutError: continue
             if not chunk: raise RuntimeError('Alpine serial console closed')
+            if b'\x1b[6n' in chunk:
+                sock.sendall(b'\x1b[1;1R')
             log.write(chunk); log.flush(); buffer = (buffer + chunk)[-65536:]
+            clean = re.sub(rb'\x1b\[[0-9;]*[a-zA-Z]', b'', buffer)
             for index, pattern in enumerate(compiled):
-                if pattern.search(buffer): return index
+                if pattern.search(clean): return index
     raise RuntimeError('Alpine preparation timed out')
 wait_for([rb'login:\s*$'])
 sock.sendall(b'root\r')

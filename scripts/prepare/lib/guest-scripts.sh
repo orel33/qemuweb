@@ -19,7 +19,9 @@ if ! id toto >/dev/null 2>&1; then adduser -D -s /bin/ash toto; fi
 echo 'toto:toto' | chpasswd
 lbu add /home/toto
 grep -qxF ttyS0 /etc/securetty || echo ttyS0 >> /etc/securetty
+grep -qxF ttyAMA0 /etc/securetty || echo ttyAMA0 >> /etc/securetty
 grep -q '^ttyS0::respawn:' /etc/inittab || echo 'ttyS0::respawn:/sbin/getty -L ttyS0 115200 vt100' >> /etc/inittab
+grep -q '^ttyAMA0::respawn:' /etc/inittab || echo 'ttyAMA0::respawn:/sbin/getty -L ttyAMA0 115200 vt100' >> /etc/inittab
 cat > /tmp/qemunet-answers <<'ANSWERS'
 KEYMAPOPTS=none
 HOSTNAMEOPTS=qemuweb
@@ -42,14 +44,14 @@ NTPOPTS=none
 DISKOPTS="-m sys -s 0 /dev/vda"
 LBUOPTS=none
 APKCACHEOPTS=none
-export KERNELOPTS="quiet console=ttyS0,115200"
+export KERNELOPTS="quiet console=ttyAMA0,115200 console=ttyS0,115200"
 ANSWERS
 echo QEMUNET_ALPINE_PHASE_SETUP
 ERASE_DISKS=/dev/vda setup-alpine -e -f /tmp/qemunet-answers
 ALPINE_PREPARE
     cat <<'ALPINE_HOOK'
 target=''
-for partition in /dev/vda3 /dev/vda2 /dev/vda4; do
+for partition in /dev/vda3 /dev/vda2 /dev/vda1 /dev/vda4; do
   if mount "$partition" /mnt 2>/dev/null; then
     if [ -f /mnt/etc/alpine-release ]; then target=/mnt; break; fi
     umount /mnt
@@ -101,7 +103,15 @@ cat > "$target/etc/init.d/qemuweb-guest-start" <<'INIT_HOOK'
 #!/sbin/openrc-run
 description="Run QemuWeb guest startup media"
 depend() { after local; }
-start() { ebegin "QemuWeb guest startup"; /usr/local/sbin/qemuweb-guest-start >/dev/ttyS0 2>&1; eend $?; }
+start() {
+  ebegin "QemuWeb guest startup"
+  if [ -c /dev/ttyAMA0 ]; then
+    /usr/local/sbin/qemuweb-guest-start >/dev/ttyAMA0 2>&1
+  else
+    /usr/local/sbin/qemuweb-guest-start >/dev/ttyS0 2>&1
+  fi
+  eend $?
+}
 INIT_HOOK
 chmod 755 "$target/usr/local/sbin/qemuweb-guest-start" "$target/etc/init.d/qemuweb-guest-start"
 ln -sf /etc/init.d/qemuweb-guest-start "$target/etc/runlevels/default/qemuweb-guest-start"

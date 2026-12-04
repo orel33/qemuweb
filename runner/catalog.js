@@ -20,6 +20,8 @@ function createCatalog(ctx) {
     const vbox = selectedProfile(catalog, id, 'vbox');
     const active = selectedProfile(catalog, id, ctx.session.engine);
     return {id, label: active.label, startupDiskEnabled: active.startupDiskEnabled, serialPorts: profileSerialPorts(active), guestAgent: active.guestAgent,
+      arch: active.arch || 'x86_64', firmware: active.firmware || 'bios', boot: active.boot || 'disk',
+      kernel: active.kernel || null, initrd: active.initrd || null, containerImage: active.containerImage || null,
       images: {raw: qemu.image, vdi: vbox.image},
       virtualbox: {osType: 'Linux_64', networkModel: vbox.networkModel === 'virtio' ? 'virtio' : '82540EM',
         firmware: vbox.firmware, diskBus: vbox.diskInterface,
@@ -56,17 +58,22 @@ function createCatalog(ctx) {
 
   function qemuOptionsFor(imageId, overrides = {}) {
     const p = selectedProfile(readConfig(), imageId, 'qemu');
-    const settings = validateLaunchSettings({memory: p.memory, cpus: p.cpus, clock: p.clock, serialPorts: profileSerialPorts(p), ...overrides});
+    const defaults = {memory: p.memory, cpus: p.cpus, clock: p.clock, serialPorts: profileSerialPorts(p)};
+    if (p.containerImage) defaults.containerImage = p.containerImage;
+    const settings = validateLaunchSettings({...defaults, ...overrides});
     const extra = Object.fromEntries([0, 2, 4].map(index => [p.extraOptions[index], p.extraOptions[index + 1]]));
     return validateQemuOptions({machine: extra['-machine'], cpuKvm: extra['-cpu'], display: p.mode === 'text' ? 'none' : null,
       diskInterface: p.diskInterface, networkModel: p.networkModel === 'virtio' ? 'virtio-net-pci' : 'e1000',
       bootDisk: 'c', nic: extra['-nic'], extraOptions: [...p.extraOptions],
+      boot: p.boot || 'disk', kernel: p.kernel || null, initrd: p.initrd || null, containerImage: settings.containerImage || p.containerImage || null,
       memory: settings.memory, smp: settings.cpus, rtcBase: settings.clock});
   }
 
   function launchSettingsFor(imageId, overrides = {}) {
     const p = selectedProfile(readConfig(), imageId, ctx.session.engine);
-    return limitSerialPorts(validateLaunchSettings({memory: p.memory, cpus: p.cpus, clock: p.clock, serialPorts: profileSerialPorts(p), ...overrides}), imageId);
+    const defaults = {memory: p.memory, cpus: p.cpus, clock: p.clock, serialPorts: profileSerialPorts(p)};
+    if (p.containerImage) defaults.containerImage = p.containerImage;
+    return limitSerialPorts(validateLaunchSettings({...defaults, ...overrides}), imageId);
   }
 
   // Rejects serial ports the system does not expose on the session engine.

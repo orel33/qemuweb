@@ -6,14 +6,17 @@
 # (scripts/prepare/lib/common.sh watches the serial console for both).
 set -eu
 
+CONSOLE_DEV=/dev/ttyS0
+[ -c /dev/ttyAMA0 ] && CONSOLE_DEV=/dev/ttyAMA0
+
 report_failure() {
   status=$?
-  [ "$status" -eq 0 ] || echo QEMUNET_IMAGE_SETUP_FAILED >/dev/ttyS0
+  [ "$status" -eq 0 ] || echo QEMUNET_IMAGE_SETUP_FAILED >"$CONSOLE_DEV"
 }
 trap report_failure EXIT
 
 export DEBIAN_FRONTEND=noninteractive
-echo QEMUNET_IMAGE_CLEANUP >/dev/ttyS0
+echo QEMUNET_IMAGE_CLEANUP >"$CONSOLE_DEV"
 
 # Installed but not started at boot: each one can still be started by hand (systemctl start <unit>).
 # systemd-networkd-wait-online would make a service started by hand wait 2 minutes for an address.
@@ -156,4 +159,4 @@ rm -f /zero-fill
 sync
 fstrim -av
 
-echo QEMUNET_IMAGE_PREPARED >/dev/ttyS0
+echo QEMUNET_IMAGE_PREPARED >"$CONSOLE_DEV"

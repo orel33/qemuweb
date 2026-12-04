@@ -184,6 +184,7 @@ function createSessionRunner({session, commands, root, runtimeRoot, configPath, 
     launchSettingsFor: catalog.launchSettingsFor,
     limitSerialPorts: catalog.limitSerialPorts,
     requireSessionEngine: catalog.requireSessionEngine,
+    detectQemuAcceleration: ctx.qemu.detectBestQemuAcceleration,
 
     // Startup media
     guestIsoStatus: guestIso.guestIsoStatus,

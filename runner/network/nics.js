@@ -11,6 +11,7 @@ function createNics(ctx) {
     if (!Array.isArray(value) || value.length > 4) throw new Error('At most four Ethernet interfaces are supported.');
     return value.map((switchId, index) => {
       if (switchId === null) return null;
+      if (switchId === 'nat') return 'nat';
       const sw = getNode(switchId);
       if (!sw || sw.kind !== 'switch' || (requireRunning && !sw.machine)) throw new Error(`Ethernet ${index}: start its VDE switch first.`);
       return sw;
@@ -26,7 +27,7 @@ function createNics(ctx) {
     ]);
     const usedMacs = new Set(otherInterfaces.map(nic => nic.mac));
     for (const [index, sw] of switches.entries()) {
-      const switchId = sw?.id ?? null;
+      const switchId = sw === 'nat' ? 'nat' : (sw?.id ?? null);
       const retained = previous[index];
       if (retained && retained.switchId === switchId) {
         planned.push(retained);
@@ -43,6 +44,10 @@ function createNics(ctx) {
       usedMacs.add(mac);
       if (sw === null) {
         planned.push({switchId: null, port: null, mac});
+        continue;
+      }
+      if (sw === 'nat') {
+        planned.push({switchId: 'nat', port: null, mac});
         continue;
       }
       const usedPorts = new Set([...otherInterfaces, ...planned]
