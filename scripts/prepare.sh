@@ -217,7 +217,7 @@ write_image_hashes() {
     hash_found=$((hash_found + 1))
     if [[ -e "$image.sha256" && ! "$image.sha256" -ot "$image" ]]; then
       echo "  $name: hash up to date"
-    elif (cd "$ROOT/images" && sha256sum "$name" > "$name.sha256.tmp" && mv -f "$name.sha256.tmp" "$name.sha256"); then
+    elif (cd "$ROOT/images" && { command -v sha256sum >/dev/null 2>&1 && sha256sum "$name" || shasum -a 256 "$name"; } > "$name.sha256.tmp" && mv -f "$name.sha256.tmp" "$name.sha256"); then
       echo "  $name: hash recorded"
     else
       rm -f "$image.sha256.tmp"
@@ -538,7 +538,7 @@ if (( jobs_to_run > 1 )); then
   if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb < jobs_to_run * 2 * 1024 * 1024 )); then
     echo "WARNING: $((mem_kb / 1024)) MB of memory available for $jobs_to_run builds at once (2 GB each are advised): lower --parallel=N if the machine swaps." >&2
   fi
-  cpu_count=$(nproc 2>/dev/null || echo 0)
+  cpu_count=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 0)
   if (( cpu_count > 0 && cpu_count < jobs_to_run )); then
     echo "WARNING: $cpu_count CPU core(s) for $jobs_to_run builds at once: the builds will be slower; lower --parallel=N." >&2
   fi

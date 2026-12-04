@@ -20,6 +20,7 @@ function createCatalog(ctx) {
     const vbox = selectedProfile(catalog, id, 'vbox');
     const active = selectedProfile(catalog, id, ctx.session.engine);
     return {id, label: active.label, startupDiskEnabled: active.startupDiskEnabled, serialPorts: profileSerialPorts(active), guestAgent: active.guestAgent,
+      arch: active.arch || 'x86_64', firmware: active.firmware || 'bios', boot: active.boot || 'disk',
       images: {raw: qemu.image, vdi: vbox.image},
       virtualbox: {osType: 'Linux_64', networkModel: vbox.networkModel === 'virtio' ? 'virtio' : '82540EM',
         firmware: vbox.firmware, diskBus: vbox.diskInterface,

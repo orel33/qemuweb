@@ -153,6 +153,9 @@ export async function renderQemuOptions() {
   optionsStatus.textContent = '';
   clearStartupTemplateError();
   const image = store.images.find(item => item.id === machine.imageId);
+  const targetAccel = image?.qemuAcceleration || store.qemuAcceleration || 'kvm';
+  const qemuOpt = engineSelect?.querySelector('option[value="qemu"]');
+  if (qemuOpt) qemuOpt.textContent = `QEMU · ${String(targetAccel).toUpperCase()}`;
   settingsTitle.textContent = creating ? 'Add a new host' : `Host Settings · ${machineDialogName(machine)}`;
   settingsEditable.replaceChildren();
   settingsFixed.replaceChildren();

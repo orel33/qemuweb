@@ -8,6 +8,18 @@ const pty = require('node-pty');
 const {shellQuote} = require('../../common/shell-quote');
 const {waitForChildExit} = require('../engines/child-exit');
 
+// On macOS, npm ci can unpack node-pty's prebuilt spawn-helper without the execute bit,
+// causing posix_spawnp to fail when starting vdeterm. Ensure it is executable once.
+function ensurePtySpawnHelper() {
+  if (process.platform !== 'darwin') return;
+  try {
+    const ptyDir = path.dirname(require.resolve('node-pty/package.json'));
+    const helper = path.join(ptyDir, 'prebuilds', `${process.platform}-${process.arch}`, 'spawn-helper');
+    if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
+  } catch (_) {}
+}
+ensurePtySpawnHelper();
+
 function createVdeSwitch(ctx) {
   const {appendLog, publishState} = ctx.runtime;
   const {linkedHosts} = ctx.nics;

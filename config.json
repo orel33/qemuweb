@@ -43,6 +43,17 @@
       "image:vbox": "images/alpine.vdi",
       "guestAgent:qemu": true
     },
+    "alpine-arm64": {
+      "basedOn": "default",
+      "label": "Alpine Linux 3.24 (ARM64)",
+      "arch:qemu": "aarch64",
+      "firmware:qemu": "efi",
+      "extraOptions:qemu": ["-machine", "virt", "-cpu", "host", "-nic", "none"],
+      "memory": 512,
+      "image:qemu": "images/alpine-arm64.raw",
+      "image:vbox": "images/alpine-arm64.vdi",
+      "guestAgent:qemu": true
+    },
     "debian13-cloud": {
       "basedOn": "default",
       "label": "Debian 13 Cloud",
@@ -50,6 +61,17 @@
       "image:qemu": "images/debian13-cloud.raw",
       "image:vbox": "images/debian13-cloud.vdi",
       "serialPorts:qemu": ["ttyS0", "ttyS1"],
+      "guestAgent:qemu": true
+    },
+    "debian13-cloud-arm64": {
+      "basedOn": "default",
+      "label": "Debian 13 Cloud (ARM64)",
+      "arch:qemu": "aarch64",
+      "firmware:qemu": "efi",
+      "extraOptions:qemu": ["-machine", "virt", "-cpu", "host", "-nic", "none"],
+      "memory": 1024,
+      "image:qemu": "images/debian13-cloud-arm64.raw",
+      "image:vbox": "images/debian13-cloud-arm64.vdi",
       "guestAgent:qemu": true
     },
     "openwrt": {

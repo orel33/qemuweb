@@ -44,10 +44,10 @@ function createLifecycle(ctx) {
     if (resume && (!node.runDisk || !fs.existsSync(node.runDisk))) throw new Error('The current host disk was not found.');
     if (!['qemu', 'vbox'].includes(selectedEngine)) throw new Error('Unknown engine.');
     requireSessionEngine(selectedEngine);
-    const acceleration = selectedEngine.startsWith('qemu') ? qemuAcceleration(selectedEngine) : null;
-    refuseKvmConflict(node, selectedEngine, acceleration);
     const image = resume ? node.selectedImage : imageById(imageId);
     if (!image) throw new Error('Unknown system in config.json.');
+    const acceleration = selectedEngine.startsWith('qemu') ? qemuAcceleration(selectedEngine, image.arch) : null;
+    refuseKvmConflict(node, selectedEngine, acceleration);
     if (!fs.existsSync(imagePath(image.images.raw))) throw new Error(`RAW image for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
     if (selectedEngine === 'vbox' && !fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
     node.guestMedia = readStartupFiles(startupDirectory(node));
@@ -121,9 +121,9 @@ function createLifecycle(ctx) {
 
   function validateRestartPrerequisites(node) {
     requireSessionEngine(node.engine);
-    if (node.engine.startsWith('qemu')) qemuAcceleration(node.engine);
-    refuseKvmConflict(node, node.engine, node.engine.startsWith('qemu') ? 'kvm' : null);
     const image = node.selectedImage;
+    const accel = node.engine.startsWith('qemu') ? qemuAcceleration(node.engine, image?.arch) : null;
+    refuseKvmConflict(node, node.engine, accel);
     if (!fs.existsSync(imagePath(image.images.raw))) throw new Error(`RAW image for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
     if (node.engine === 'vbox' && !fs.existsSync(imagePath(image.images.vdi))) throw new Error(`VirtualBox base for ${image.label} is missing; run bash scripts/prepare.sh --system ${image.id}.`);
     for (const nic of node.networkInterfaces) validateNetworkInterfaces([nic.switchId], node.engine);
@@ -218,7 +218,7 @@ function createLifecycle(ctx) {
           current.kill('SIGTERM');
           try { await waitForChildExit(current, 2000); }
           catch (_) {
-            appendLog(node, '$ signal sent to qemu-system-x86_64: SIGKILL');
+            appendLog(node, '$ signal sent to QEMU: SIGKILL');
             current.kill('SIGKILL');
             await waitForChildExit(current, 5000);
           }
@@ -260,7 +260,7 @@ function createLifecycle(ctx) {
     node.machine = null;
     node.activeConfig = null;
     if (current && current.kind !== 'vbox') {
-      appendLog(node, '$ force kill qemu-system-x86_64: SIGKILL');
+      appendLog(node, '$ force kill QEMU: SIGKILL');
       current.kill('SIGKILL');
       try { await waitForChildExit(current, 5000); } catch (_) {}
     }
