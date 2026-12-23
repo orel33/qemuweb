@@ -60,10 +60,16 @@ function checkUsers(settings) {
     cli.pass(`proxy key  ${settings.proxyKeyFile}  (read; ${keys.length === 1 ? 'one key' : 'two keys, a rotation is in progress'}; mode ${octal(fs.statSync(settings.proxyKeyFile).mode)})`);
     if (!settings.logoutUrl) cli.warning('no --logout-url: users identified by the authenticating front end get no Log out button.');
   }
-  const count = createUsersStore(settings.usersFile).count();
+  const store = createUsersStore(settings.usersFile);
+  const count = store.count();
   if (count) cli.pass(`${path.basename(settings.usersFile)}  ${count} ${count === 1 ? 'account' : 'accounts'}`);
   else if (settings.authMode === 'proxy') cli.pass(`${path.basename(settings.usersFile)}  no account: every identity from the authenticating front end is a student`);
   else cli.warning(`No user account in ${settings.usersFile}: nobody can log in. Add one with ./scripts/user.sh add <login>.`);
+  // Without authentication /admin is open to everyone; with no account in password mode, the warning above is enough.
+  if ((count || settings.authMode === 'proxy') && !store.countAdmins()) {
+    const noPassword = settings.authMode === 'proxy' ? ' --no-password' : '';
+    cli.warning(`No administrator account in ${settings.usersFile}: nobody can open /admin. Add one with ./scripts/user.sh add <login> --role admin${noPassword} (an existing account: ./scripts/user.sh role <login> admin, or enable <login>).`);
+  }
 }
 
 function checkRunners(settings) {
@@ -103,4 +109,4 @@ function checkStartup({root, settings}) {
   return ok;
 }
 
-module.exports = {checkStartup, checkDependencies, checkRuntime, satisfiesCaret};
+module.exports = {checkStartup, checkDependencies, checkUsers, checkRuntime, satisfiesCaret};

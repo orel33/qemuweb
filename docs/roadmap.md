@@ -1078,6 +1078,9 @@ commit message.
   names of each QEMU (`/proc/<pid>/task/*/comm`, grouped: `CPU 0/KVM`, `call_rcu`, `worker`...). Same idea in a short form for the
   `machines:` line of `scripts/qwctl.sh status` (`4 qemu, 16 threads`). Read-only, no new dependency; update the `--help`
   text, `docs/reference.md` and the unit test of the status output if there is one.
+- [x] **TOD09** (S) A startup warning when no administrator exists. With authentication on (`password` or `proxy`) and no
+  enabled account of role `admin` in the users file, `Checking configuration…` warns that nobody can open `/admin` and says how
+  to add one. No warning with `--no-auth` (`/admin` is open then), nor a second one in `password` mode with no account at all.
 
 ## Backlog
 

@@ -94,7 +94,8 @@ function createUsersStore(file) {
     file,
     get(login) { return load().get(login) || null; },
     list() { return [...load().values()]; },
-    count() { return load().size; }
+    count() { return load().size; },
+    countAdmins() { return [...load().values()].filter(user => user.role === 'admin' && !user.disabled).length; }
   };
 }
 
