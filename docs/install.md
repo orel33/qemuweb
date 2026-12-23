@@ -62,8 +62,12 @@ QemuWeb targets **Ubuntu 24.04 on x86-64**.
    npm ci
    bash scripts/prepare.sh --system alpine
    ./scripts/user.sh add alice      # create your account; prompts for a password
+   ./scripts/user.sh add admin --role admin   # an administrator, for /admin
    ./start.sh
    ```
+
+   Without an administrator account the server starts, but warns that nobody can open `/admin`
+   (see [accounts](user-guide.md#how-to-log-in)).
 
 Open <http://127.0.0.1:3002> and log in. Press `Ctrl+C` to stop the server, or
 use `./start.sh --listen 3003` to choose another port. `./start.sh` starts two processes, the server and a

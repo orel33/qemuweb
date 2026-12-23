@@ -71,6 +71,12 @@ stored as `scrypt` hashes. Manage them with `scripts/user.sh`:
 ./scripts/user.sh import-csv class.csv      # lines: login,password[,role]
 ```
 
+When authentication is on (`password` or `proxy`) and no account that is not disabled has the role `admin`, nobody can open
+`/admin`, and the server warns at startup (`No administrator account in ...`). Fix it with
+`./scripts/user.sh add admin --role admin` (add `--no-password` behind an authenticating front end), or give the role to an
+existing account with `./scripts/user.sh role LOGIN admin`. With no account at all in `password` mode, the only warning is
+`No user account in ...`.
+
 | Command | What it does |
 | --- | --- |
 | `add <login> [--role student\|admin] [--no-password]` | Creates an account. It fails if the login already exists: use `passwd` to change the password. To add an account again after `remove`, simply run `add` again. With `--no-password` no password is asked and none is stored: the account cannot log in with a password and is only recognised, for its role and its `disabled` flag, when the authenticating front end gives its login. |
