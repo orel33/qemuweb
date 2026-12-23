@@ -37,7 +37,9 @@ On **Ubuntu 24.04, x86-64**, with KVM (your user in the `kvm` group):
 ```sh
 # tcpdump: live view of captures (optional to run, checked at startup like the other tools)
 sudo apt install bash build-essential coreutils findutils grep gzip curl git python3 qemu-system-x86 qemu-utils genisoimage vde2 tcpdump
-# Node.js 24 is required (Ubuntu's package is too old): nvm install, or sudo n 24
+# Node.js 24 is required (Ubuntu's package is too old). With nvm (install it first if `nvm` is not found, then open a new terminal):
+#   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+#   nvm install           # in the cloned directory, reads .nvmrc; or: sudo n 24
 git clone https://github.com/orel33/qemuweb.git && cd qemuweb
 npm ci
 bash scripts/prepare.sh --system debian13-cloud       # downloads and builds the guest image (the demo needs it)
@@ -48,6 +50,8 @@ Open <http://127.0.0.1:3002> and log in as `toto` (password `toto`; `tutu` and `
 password equal to the login). The demo loads `examples/lan.zip` and starts it: a switch and four hosts on
 `192.168.0.x`. Open their consoles and `ping` between them. `Ctrl+C` stops everything. In the interface, the
 **Load Session** button also lists the files of `examples/` (LAN, DMZ and gateway topologies and sessions, all on the `debian13-cloud` image prepared above). The server listens on `127.0.0.1`; for a test on a trusted LAN, `./scripts/demo.sh --bind ADDRESS` listens on another address, in clear text ([docs/deployment.md](docs/deployment.md#listening-on-another-address-lan-test-no-proxy)).
+
+**Users in the demo.** The demo uses a temporary users file, deleted when it stops, with three ready-made accounts (`admin`, `toto` and `tutu`). To add more while it runs, log in as `admin`, open **Admin**, tab **Accounts**, and create the account there (login, role, password): it disappears with the demo. Outside the demo, accounts live in `users.json` and are managed with `./scripts/user.sh add LOGIN [--role admin]` ([docs/user-guide.md](docs/user-guide.md#how-to-log-in)). Without an `admin` account in `users.json` nobody can open `/admin`, so create one first: `./scripts/user.sh add admin --role admin`, then start the server with `./scripts/start.sh`.
 
 If `qemu-system-x86_64 -netdev help` does not list `vde`, see
 [QEMU without VDE support](docs/install.md#qemu-without-vde-support). To install QemuWeb for your own use, see

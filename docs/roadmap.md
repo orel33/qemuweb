@@ -996,6 +996,9 @@ commit message.
   `-serial`; the console id of ttyS1 resolves). Ask the user for: which system and engine, what he sees (empty pane, no prompt, an error,
   the view missing), whether it also fails on a freshly added host and on an example loaded from the menu, and the "Console" tab of
   Host Settings (it lists `serial0.sock`, `serial1.sock` and the monitor socket).
+- [x] **BUG11** The header checkbox of **Admin, Sessions** (before "User") selected only the first session. Its listener read its own
+  value inside the loop and fired a `change` on each row, and each `change` recomputed the header box, so the next row was unchecked.
+  The value is read once, applied to the selection set (`public/admin-selection.js`) and the boxes are synchronised from it.
 - [x] **BUG02** The "switch consoles" button is not greyed out when the view is driven. Closed: the button carries `view-control` and the
   rule applies; the control that was not greyed out was the pane view menu (Console ttyS0, ttyS1, Monitor, Log), fixed by UIX02.
   Reopen if it is seen again.

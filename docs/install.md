@@ -30,6 +30,18 @@ QemuWeb targets **Ubuntu 24.04 on x86-64**.
    sudo n 24                   # with n
    ```
 
+   If the shell says `nvm: command not found`, nvm is not installed (it is a
+   shell function loaded from `~/.nvm/nvm.sh`, not a system package). Install it
+   once, then open a new terminal (or run `source ~/.bashrc`) and run
+   `nvm install` from the project directory:
+
+   ```sh
+   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+   ```
+
+   The installer adds a few lines to `~/.bashrc`. Check the
+   [nvm releases](https://github.com/nvm-sh/nvm/releases) for a newer version.
+
    Or use the [official download](https://nodejs.org/en/download). Then check
    that `node --version` prints `v24.x` (run `hash -r` first if the shell still
    finds the old version).
