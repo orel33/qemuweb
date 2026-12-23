@@ -11,6 +11,7 @@ import {createAdminTabs} from './admin-tabs.js';
 import {createServerPanel} from './admin-settings.js';
 import {handleUnauthorized, setIdentityVia} from './session-expiry.js';
 import {initAbout} from './about.js';
+import {applySelectAll, allSelected} from './admin-selection.js';
 import {authNote, createAccountForm, createAccountBody} from './admin-accounts-rules.js';
 
 const $ = id => document.getElementById(id);
@@ -155,6 +156,7 @@ function renderSessions(sessions) {
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.disabled = session.own;
+    check.dataset.login = session.login;
     check.checked = selected.has(session.login);
     check.setAttribute('aria-label', `Select the session of ${session.login}`);
     check.addEventListener('change', () => { if (check.checked) selected.add(session.login); else selected.delete(session.login); updateSelection(); });
@@ -200,8 +202,11 @@ function renderSessions(sessions) {
 function updateSelection() {
   $('delete-selected').disabled = !selected.size;
   $('delete-selected-label').textContent = selected.size ? `Delete selected (${selected.size})` : 'Delete selected';
-  const boxes = [...$('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')];
-  $('select-all').checked = boxes.length > 0 && boxes.every(box => box.checked);
+  $('select-all').checked = allSelected(selected, selectableLogins());
+}
+
+function selectableLogins() {
+  return [...$('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')].map(box => box.dataset.login);
 }
 
 const updateRunnerStatus = createRunnerStatusPanel({api, elements: {select: $('runner-status-select'), summary: $('runner-status-process'),
@@ -366,10 +371,10 @@ function init() {
     try { await fetch('/auth/logout', {method: 'POST'}); } finally { location.assign(me?.via === 'proxy' && me.logoutUrl ? me.logoutUrl : '/login.html'); }
   });
   $('select-all').addEventListener('change', event => {
-    for (const box of $('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')) {
-      box.checked = event.target.checked;
-      box.dispatchEvent(new Event('change'));
-    }
+    // Read the header once: updating a row must not feed back into the value applied to the next ones.
+    applySelectAll(selected, selectableLogins(), event.target.checked);
+    for (const box of $('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')) box.checked = selected.has(box.dataset.login);
+    updateSelection();
   });
   $('delete-selected').addEventListener('click', () => deleteSessions([...selected].sort()));
   $('show-create-account').addEventListener('click', () => {
