@@ -121,10 +121,29 @@ test('a QEMU without the HMP monitor is reported and disables the QEMU hosts', t
   const commands = resolveCommands(root);
   assert.equal(commands.QEMU_SYSTEM_X86_64, null);
   assert.deepEqual(availableEngines(commands), ['vbox']);
-  const line = lines.find(item => /QEMU +unavailable/.test(item));
+  const line = lines.find(item => /no HMP monitor/.test(item));
   assert.ok(line, lines.join('\n'));
-  assert.match(line, /no HMP monitor \(built without --enable-hmp\)/);
-  assert.match(line, /QEMU hosts disabled/);
+  assert.ok(line.includes('✗'), 'found but unusable: a failure mark');
+  assert.ok(line.includes(`${path.join(bin, 'qemu-system-x86_64')}: no HMP monitor (built without --enable-hmp); QEMU hosts disabled`), line);
+  assert.match(line, /See docs\/install\.md > Troubleshooting > QEMU without the HMP monitor\.$/);
+});
+
+test('a QEMU without VDE gets the failure mark and names the binary', t => {
+  const {root, bin, lines} = withRunnerFixture(t, {tools: ['VBoxManage']});
+  fs.writeFileSync(path.join(bin, 'qemu-system-x86_64'), '#!/bin/sh\necho "fake 1.0"\n', {mode: 0o755});
+  assert.equal(resolveCommands(root).QEMU_SYSTEM_X86_64, null);
+  const line = lines.find(item => /no VDE support/.test(item));
+  assert.ok(line, lines.join('\n'));
+  assert.ok(line.includes('✗'));
+  assert.ok(line.includes(`${path.join(bin, 'qemu-system-x86_64')}: no VDE support; QEMU hosts disabled`), line);
+});
+
+test('a missing VBoxManage keeps the neutral mark', t => {
+  const {root, lines} = withRunnerFixture(t);
+  resolveCommands(root);
+  const line = lines.find(item => /VirtualBox +unavailable/.test(item));
+  assert.ok(line, lines.join('\n'));
+  assert.match(line, /^ {2}- /);
 });
 
 test('a QEMU without the HMP monitor and no other engine aborts the start-up', t => {

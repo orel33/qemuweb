@@ -39,7 +39,8 @@ with their arguments, so the process is the Node.js one (`./scripts/status.sh`, 
 - At startup each program prints a banner (`QemuWeb <version> server|runner`), its `Options` (every
   option with the value in effect and where it comes from: `default`, `option` or `derived`), then
   `Checking dependencies…` and `Checking configuration…`, with `✓` (ok), `⚠` (warning), `✗`
-  (failure, the program then stops with `Startup aborted`) and `-` (not applicable).
+  (failure: the program then stops with `Startup aborted`, except for a runner's optional tool that is found but unusable, such as
+  a QEMU without VDE or HMP, which only disables what needs it) and `-` (not applicable, or an optional tool that is not found).
 
 The port, the listening address and the runtime directory are options (there is no environment variable for them). The server listens on `127.0.0.1`
 unless `--bind ADDRESS` says otherwise (a LAN test: [deployment.md](deployment.md#listening-on-another-address-lan-test-no-proxy)). The runner link is a WebSocket
