@@ -999,6 +999,9 @@ commit message.
 - [x] **BUG11** The header checkbox of **Admin, Sessions** (before "User") selected only the first session. Its listener read its own
   value inside the loop and fired a `change` on each row, and each `change` recomputed the header box, so the next row was unchecked.
   The value is read once, applied to the selection set (`public/admin-selection.js`) and the boxes are synchronised from it.
+- [x] **BUG12** `prepare.sh --system debian13-legacy` failed on a first download (404): the netinst ISO name held the
+  point release (13.7.0) while the `current/` directory only has the latest one (13.8.0). The name is now read from
+  `SHA512SUMS` (download) or from `sources/debian13-legacy/` (build), by `scripts/prepare/lib/debian-iso.sh`.
 - [x] **BUG02** The "switch consoles" button is not greyed out when the view is driven. Closed: the button carries `view-control` and the
   rule applies; the control that was not greyed out was the pane view menu (Console ttyS0, ttyS1, Monitor, Log), fixed by UIX02.
   Reopen if it is seen again.

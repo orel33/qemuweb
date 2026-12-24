@@ -208,6 +208,12 @@ package indexes of `dl-cdn.alpinelinux.org`; OpenWrt: the `base` and `packages` 
 and the `curl` error (and, for a `403` of the proxy, the IPv4/IPv6 hint above), when they are not
 reachable. The ISO and the images are downloaded with `curl`; a failed download names its URL.
 
+The `debian13-legacy` installer is the netinst ISO of the current Debian 13 point release, whose
+name is read from the `SHA512SUMS` of `cdimage.debian.org`. An ISO already in
+`sources/debian13-legacy/` is used without any download (the newest one when there are several),
+as long as the `SHA512SUMS` there lists it: both can be placed there by hand. To get a newer point
+release, delete the old ISO; the script never deletes it.
+
 ### Progress and failures of a build
 
 The Alpine and OpenWrt builds show the same status line and failure report as the
