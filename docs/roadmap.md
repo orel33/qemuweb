@@ -1002,6 +1002,10 @@ commit message.
 - [x] **BUG12** `prepare.sh --system debian13-legacy` failed on a first download (404): the netinst ISO name held the
   point release (13.7.0) while the `current/` directory only has the latest one (13.8.0). The name is now read from
   `SHA512SUMS` (download) or from `sources/debian13-legacy/` (build), by `scripts/prepare/lib/debian-iso.sh`.
+- [x] **BUG13** The hosts of a session stayed stopped with a QEMU built by `misc/install-qemu.sh`: `--without-default-features`
+  left out the HMP monitor, so every `-monitor` was refused. The script now passes `--enable-hmp` and checks the monitor, the
+  runner's dependency check disables QEMU hosts for a binary without it, and resource sampling no longer throws when a host
+  stops while being sampled.
 - [x] **BUG02** The "switch consoles" button is not greyed out when the view is driven. Closed: the button carries `view-control` and the
   rule applies; the control that was not greyed out was the pane view menu (Console ttyS0, ttyS1, Monitor, Log), fixed by UIX02.
   Reopen if it is seen again.

@@ -71,7 +71,7 @@ cd "$object_dir"
   --libexecdir="$build_root/libexec" \
   --target-list=x86_64-softmmu \
   --without-default-features \
-  --enable-vde --enable-slirp --enable-pixman --enable-kvm --enable-tcg \
+  --enable-vde --enable-slirp --enable-pixman --enable-kvm --enable-tcg --enable-hmp \
   --disable-tools --disable-docs --disable-guest-agent
 make -j "$(nproc)"
 make install
@@ -81,4 +81,12 @@ make install
   echo "The installed QEMU binary does not provide the VDE backend." >&2
   exit 1
 }
-echo "QEMU with VDE installed at $install_root/bin/qemu-system-x86_64"
+# QemuWeb drives every host through the HMP monitor (-monitor), which --without-default-features leaves out.
+# The probe starts no guest: it quits from the monitor it asks for.
+if ! hmp_probe="$(echo quit | timeout 10 "$install_root/bin/qemu-system-x86_64" -machine none -nodefaults -display none -S -monitor stdio 2>&1)" ||
+  grep -q 'HMP monitor is not available' <<<"$hmp_probe"; then
+  echo "The installed QEMU binary does not provide the HMP monitor (--enable-hmp):" >&2
+  echo "$hmp_probe" >&2
+  exit 1
+fi
+echo "QEMU with VDE and the HMP monitor installed at $install_root/bin/qemu-system-x86_64"

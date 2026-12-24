@@ -29,6 +29,8 @@ function createResources(ctx) {
       const hostCpu = qemuRunning ? parseHostCpu(await fs.promises.readFile('/proc/stat', 'utf8').catch(() => '')) : null;
       await Promise.all(running.map(async node => {
         const machine = node.machine;
+        // The host may have stopped since the list was taken (the /proc/stat read above).
+        if (!machine) return;
         let result;
         if (node.engine?.startsWith('qemu')) {
           const pid = machine.pid;
