@@ -422,6 +422,14 @@ This overrides only `QEMU_SYSTEM_X86_64`; `qemu-img` still comes from the
 distribution. Check that `/opt/qemu-<version>/bin/qemu-system-x86_64 -netdev help`
 lists `vde`, then run `./start.sh` again.
 
+### QEMU without the HMP monitor
+
+The dependency check says `no HMP monitor (built without --enable-hmp)` and disables QEMU hosts: QemuWeb starts every host with
+`-monitor`, which such a binary refuses (`HMP monitor is not available`). This happens with a QEMU configured with
+`--without-default-features` and no `--enable-hmp`. Rebuild it with the [QEMU installation notes](../misc/install-qemu.md) (remove
+or rename the old `/opt/qemu-<version>` first), or set `QEMU_SYSTEM_X86_64` in `.env.local` to the distribution's
+`qemu-system-x86_64`, if it lists `vde`.
+
 ### Port already in use
 
 Another QemuWeb server is probably running. Stop it with `scripts/stop.sh`, or

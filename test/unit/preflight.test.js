@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {resolveCommands, findCommand} = require('../../runner/preflight');
+const {resolveCommands, availableEngines, findCommand} = require('../../runner/preflight');
 
 const ENV_FILE = ['VBOXMANAGE=VBoxManage', 'GENISOIMAGE=genisoimage', 'NODE=node', 'PYTHON3=python3', 'QEMU_IMG=qemu-img',
   'QEMU_SYSTEM_X86_64=qemu-system-x86_64', 'TCPDUMP=tcpdump', 'VDE_SWITCH=vde_switch', 'VDETERM=vdeterm'].join('\n');
@@ -105,4 +105,37 @@ test('without VirtualBox the exclusion line is not printed', t => {
   const {lines, root} = withRunnerFixture(t);
   resolveCommands(root);
   assert.ok(!lines.some(item => /cannot run at the same time/.test(item)), lines.join('\n'));
+});
+
+// A QEMU that lists the vde netdev; monitor: the shell commands answering the -monitor probe.
+function fakeQemu(bin, monitor) {
+  fs.writeFileSync(path.join(bin, 'qemu-system-x86_64'),
+    `#!/bin/sh\ncase "$*" in\n  *-monitor*) ${monitor} ;;\n  *) echo "fake 1.0"; echo vde ;;\nesac\n`, {mode: 0o755});
+}
+
+const NO_HMP = `echo "qemu-system-x86_64: -monitor stdio: HMP monitor is not available, use '-qmp' instead of '-monitor'" >&2; exit 1`;
+
+test('a QEMU without the HMP monitor is reported and disables the QEMU hosts', t => {
+  const {root, bin, lines} = withRunnerFixture(t, {tools: ['VBoxManage']});
+  fakeQemu(bin, NO_HMP);
+  const commands = resolveCommands(root);
+  assert.equal(commands.QEMU_SYSTEM_X86_64, null);
+  assert.deepEqual(availableEngines(commands), ['vbox']);
+  const line = lines.find(item => /QEMU +unavailable/.test(item));
+  assert.ok(line, lines.join('\n'));
+  assert.match(line, /no HMP monitor \(built without --enable-hmp\)/);
+  assert.match(line, /QEMU hosts disabled/);
+});
+
+test('a QEMU without the HMP monitor and no other engine aborts the start-up', t => {
+  const {root, bin, lines} = withRunnerFixture(t);
+  fakeQemu(bin, NO_HMP);
+  assert.throws(() => resolveCommands(root), /no virtualization engine is available/);
+  assert.ok(lines.some(line => /no HMP monitor/.test(line)), lines.join('\n'));
+});
+
+test('a QEMU accepting -monitor is kept, and the probe quits from the monitor', t => {
+  const {root, bin} = withRunnerFixture(t);
+  fakeQemu(bin, 'read command; [ "$command" = quit ] || exit 1; echo "(qemu) quit"');
+  assert.equal(resolveCommands(root).QEMU_SYSTEM_X86_64, path.join(bin, 'qemu-system-x86_64'));
 });

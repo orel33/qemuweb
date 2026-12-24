@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const {parseHostCpu, parseProcessCpu, parseProcessRss, processCpuPercent, parseVBoxMetrics} = require('../../runner/metrics');
+const {createResources} = require('../../runner/resources');
 
 test('Linux process counters yield host CPU percentage and resident bytes', () => {
   const fields = Array(50).fill('0');
@@ -33,4 +34,19 @@ test('VirtualBox metrics use process CPU and resident RAM, with missing data una
     + 'qemuweb-test RAM/Usage/Used 204800 kB\n';
   assert.deepEqual(parseVBoxMetrics(output), {cpuPercent: 14.8, ramBytes: 209715200});
   assert.deepEqual(parseVBoxMetrics('Object Metric Values\n'), {cpuPercent: null, ramBytes: null});
+});
+
+test('sampling skips a host whose machine goes away while it samples', async () => {
+  const nodes = new Map([
+    ['q', {id: 'q', kind: 'host', engine: 'qemu', machine: {pid: process.pid}}],
+    ['v', {id: 'v', kind: 'host', engine: 'vbox', vmName: 'qemuweb-test', machine: {kind: 'vbox'}}]
+  ]);
+  const session = {nodes, previousProcessSamples: new Map(), resourceSamples: new Map(), vboxMetricSetup: new Map()};
+  const {sampleResources} = createResources({session, commands: {VBOXMANAGE: '/nonexistent'}});
+  const sampling = sampleResources();
+  // Both processes exit after the list of running hosts is taken.
+  for (const node of nodes.values()) node.machine = null;
+  await sampling;
+  assert.equal(session.resourceSamples.size, 0);
+  assert.equal(session.vboxMetricSetup.size, 0);
 });

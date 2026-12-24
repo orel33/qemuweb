@@ -67,6 +67,17 @@ function findCommand(value, extraDirs = []) {
   throw new Error(`not found in PATH: ${value}`);
 }
 
+// QemuWeb starts every host with -monitor: a QEMU built without HMP exits at once. The probe runs
+// no guest and no disk, it quits from the monitor it asks for.
+function checkMonitor(qemu) {
+  const result = spawnSync(qemu, ['-machine', 'none', '-nodefaults', '-display', 'none', '-S', '-monitor', 'stdio'],
+    {input: 'quit\n', encoding: 'utf8', timeout: 5000, maxBuffer: 65536});
+  if (/HMP monitor is not available/.test(`${result.stdout}\n${result.stderr}`)) {
+    throw new Error('no HMP monitor (built without --enable-hmp). See docs/install.md > Troubleshooting > QEMU without the HMP monitor.');
+  }
+  if (result.error) throw result.error;
+}
+
 function resolveCommands(root) {
   const base = readEnvFile(path.join(root, '.env'));
   const local = readEnvFile(path.join(root, '.env.local'));
@@ -96,6 +107,7 @@ function resolveCommands(root) {
         if (!/(^|\s)vde(\s|$)/m.test(`${result.stdout}\n${result.stderr}`)) {
           throw new Error('QEMU lacks VDE support. See docs/install.md > Troubleshooting > QEMU without VDE support.');
         }
+        checkMonitor(resolved);
       }
       commands[key] = resolved;
       cli.pass(`${label}  ${resolved}  (${setting})`);
