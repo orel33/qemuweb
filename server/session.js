@@ -7,6 +7,8 @@
 //   runnerId      the runner the session is placed on, or null while it is not placed (no node)
 //   engine        the engine chosen while the session is not placed (null: the default of the
 //                 runner it goes to), passed to that runner when it is placed; unused once placed
+//   runnerChoice  the runner chosen for the session (server/runner-registry.js pickRunner: null automatic,
+//                 'pool' or a runner ID), used at each placement; memory only, forgotten at a server restart
 //   lastActivity  ISO date, memory only: the owner's latest API request or console input; an
 //                 administrator observing the session does not change it
 //   archiveBusy   an archive operation or the deletion is in progress: the session's API
@@ -23,6 +25,7 @@ class Session {
     this.createdAt = createdAt;
     this.runnerId = runnerId;
     this.engine = null;
+    this.runnerChoice = null;
     this.lastActivity = null;
     this.archiveBusy = false;
   }

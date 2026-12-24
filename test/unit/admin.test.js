@@ -205,7 +205,7 @@ test('the session summary counts nodes, running VMs, reserved RAM and CPU', asyn
   const runner = {request: async command => { assert.equal(command, 'session.summary'); return counts; }};
   const summary = await sessionSummary({owner: 'toto', session, runner}, 'boss', 2, 'local');
   assert.match(summary.sessionId, /^[0-9a-f]{8}$/);
-  assert.deepEqual(summary, {login: 'toto', own: false, browsers: 2, runnerOffline: false, sessionId: session.id, runnerId: 'local', runnerName: 'local', placed: true, createdAt: '2026-01-01T00:00:00.000Z',
+  assert.deepEqual(summary, {login: 'toto', own: false, browsers: 2, runnerOffline: false, sessionId: session.id, runnerId: 'local', runnerName: 'local', placed: true, runnerChoice: null, createdAt: '2026-01-01T00:00:00.000Z',
     lastActivity: '2026-01-01T00:00:00.000Z', nodes: 4, hosts: 3, switches: 1, runningHosts: 2, runningSwitches: 1,
     reservedRamMb: 1536, cpuPercent: 12.5, active: true});
   assert.equal((await sessionSummary({owner: 'boss', session, runner}, 'boss')).own, true);

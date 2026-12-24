@@ -1,8 +1,13 @@
 // Sessions tab of /admin: the presence of a user and the text of the Runner column (ADM03). A session placed on a runner shows
 // the runner's name and ID ("salle-12 (r-1a2b3c4d)"), the local runner "local" (its name is its ID);
-// a session without any node is placed on no runner (UXS02): "not placed".
-export function sessionRunnerLabel({placed, runnerId, runnerName}) {
-  if (!placed || !runnerId) return {text: 'not placed', title: 'No node: the session is placed on no runner'};
+// a session without any node is placed on no runner (UXS02): "not placed", with the runner chosen for it
+// (PRN01) when there is one: "pool" (the shared runners) or an ID.
+export function sessionRunnerLabel({placed, runnerId, runnerName, runnerChoice = null}) {
+  if (!placed || !runnerId) {
+    if (!runnerChoice) return {text: 'not placed', title: 'No node: the session is placed on no runner'};
+    const chosen = runnerChoice === 'pool' ? 'shared runners' : runnerChoice;
+    return {text: `not placed (chosen: ${chosen})`, title: `No node: the session will be placed on ${chosen}`};
+  }
   const name = runnerName || runnerId;
   return {text: name === runnerId ? runnerId : `${name} (${runnerId})`, title: `Runner ${name}, ID ${runnerId}`};
 }
@@ -15,4 +20,19 @@ export function presenceLabel(browsers, own) {
   }
   if (own) return {online: false, text: 'this page', title: 'You are on the Admin page; no session page of yours is connected'};
   return {online: false, text: 'offline', title: 'No session page connected; the session keeps running'};
+}
+
+// The options of the Runner dialog of a session, from /api/admin/sessions/<login>/runner:
+// {value, options: [{value, text}]}. The personal runner is the one of the session's own user.
+export function sessionRunnerOptions({choice, options}) {
+  const items = [{value: '', text: 'Automatic'}];
+  if (options.some(option => option.mine)) items.push({value: 'pool', text: 'Shared runners only'});
+  for (const option of options) {
+    const owner = option.mine ? ', personal' : '';
+    items.push({value: option.id, text: `${option.name} (${option.id}${owner}) · ${option.state === 'available' ? `${option.sessions} session${option.sessions === 1 ? '' : 's'}` : option.state}`,
+      disabled: option.state !== 'available'});
+  }
+  const value = choice || '';
+  if (!items.some(item => item.value === value)) items.push({value, text: `${value} (unavailable)`, disabled: true});
+  return {value, options: items};
 }

@@ -13,6 +13,8 @@ const {createRemoteGateway} = require('./remote-gateway');
 const {createRunnerStore} = require('./runner-store');
 const {createRegistrationTokens} = require('./runner-registration');
 const {createRegisterRouter} = require('./routes/runner-register');
+const {createPersonalRunners} = require('./personal-runners');
+const {createMyRunnerRouter, createSessionRunnerRouter} = require('./routes/my-runner');
 const {ServerInstance} = require('./server-instance');
 const {createSessionBindings} = require('./session-bindings');
 const {removeEmptyDefaultRuntime} = require('../common/runtime-dir');
@@ -102,7 +104,8 @@ function serve({root, settings}) {
   app.use(auth.identify);
   auth.register(app);
   // A runner machine registers with a one-time token, not with a login.
-  app.use('/api/runner/register', createRegisterRouter({tokens: runnerTokens, store: runnerStore, audit}));
+  app.use('/api/runner/register', createRegisterRouter({tokens: runnerTokens, store: runnerStore, audit, userLog,
+    allowed: login => auth.currentUser(login, settings.authMode === 'proxy' ? 'proxy' : 'password') !== null}));
   app.use(auth.requireUser);
   app.use(express.json({limit: '6mb'}));
   app.use('/vendor', express.static(path.join(root, 'node_modules/@xterm/xterm')));
@@ -118,7 +121,11 @@ function serve({root, settings}) {
   // X-Observe (admins: read-only, or everything with the control lock) and the admin API come before anything that could open or
   // change the caller's own session.
   app.use('/api', observationGate(manager, {control: {admin: sockets.controlAdmin, touch: sockets.controlTouch}}));
-  app.use('/api/admin', createAdminRouter({manager, auth, audit, disconnectUser: sockets.disconnectUser, browsers: sockets.browsers, connections: sockets.connections, logDir, port, host: runnerHost(bind), runtime: settings.given.has('--runtime') ? runtime : null, localRunner: localRunner !== null,
+  // The user's own runner: before the session routes, which answer 503 while the session's runner is offline.
+  const personal = createPersonalRunners({manager, store: runnerStore, tokens: runnerTokens});
+  app.use('/api/my-runner', createMyRunnerRouter({personal, userLog, trustProxy: settings.trustProxy !== null}));
+  app.use('/api/session-runner', createSessionRunnerRouter({manager, userLog}));
+  app.use('/api/admin', createAdminRouter({personal, manager, auth, audit, disconnectUser: sockets.disconnectUser, browsers: sockets.browsers, connections: sockets.connections, logDir, port, host: runnerHost(bind), runtime: settings.given.has('--runtime') ? runtime : null, localRunner: localRunner !== null,
     runnerStore, runnerTokens, runnerGrace: () => settings.runnerGrace, trustProxy: settings.trustProxy !== null,
     serverSettings: createAdminSettings({root, spec: serverSpec(root), settings, localRunner: localRunner !== null,
       apply: {runnerGrace: seconds => manager.setGraceSeconds(seconds)}})}));

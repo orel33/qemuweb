@@ -49,7 +49,8 @@ function createRemoteGateway({server, registry, store, trustProxy = false, local
   function accept(ws, record, address) {
     keepAlive(ws);
     const client = new RunnerClient(new Connection(WebSocket.createWebSocketStream(ws)));
-    registry.add({id: record.id, client, name: record.name, paused: record.paused === true, registeredAt: Date.parse(record.createdAt) || 0, address});
+    registry.add({id: record.id, client, name: record.name, paused: record.paused === true, registeredAt: Date.parse(record.createdAt) || 0, address,
+      ownerLogin: record.ownerLogin || null});
   }
 
   let refusalLogged = false;

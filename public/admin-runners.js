@@ -70,11 +70,11 @@ function renderRunners(data, {body, hint, cell, act}) {
     if (runner.state === 'revoked') {
       actions.append(button('Remove', () => act(() => `/runners/${id}`, 'DELETE'), 'Forget this revoked runner'));
     }
-    row.append(cell(runner.name), cell(runner.id), cell(stateLabel(runner)), cell(where), cell(`${engines}${kvm}`),
+    row.append(cell(runner.name), cell(runner.id), cell(runner.owner || '—'), cell(stateLabel(runner)), cell(where), cell(`${engines}${kvm}`),
       cell(`${runner.cpus ?? '—'} CPU, ${gigabytes(runner.memoryBytes)}`), cell(runner.systems.join(', ') || '—'),
       cell(runner.maxSessions ? `${runner.sessions} / ${runner.maxSessions}` : String(runner.sessions)),
       cell(runner.warnings.length ? warningList(runner.warnings) : '—'), cell(actions));
-    row.cells[8].className = 'runner-warning-cell';
+    row.cells[9].className = 'runner-warning-cell';
     return row;
   }));
   hint.hidden = runners.length > 0;
@@ -89,7 +89,7 @@ function renderPending(data, {pending, act}) {
   pending.hidden = !data.registrationTokens.length;
   pending.replaceChildren(...data.registrationTokens.map(token => {
     const item = document.createElement('li');
-    item.append(`Registration token ${token.id} (by ${token.by}) expires ${when(token.expiresAt)} `);
+    item.append(`Registration token ${token.id} (by ${token.by}${token.ownerLogin ? ', personal runner' : ''}) expires ${when(token.expiresAt)} `);
     item.append(button('Cancel', () => act(() => `/runners/registration-tokens/${token.id}`, 'DELETE')));
     return item;
   }));

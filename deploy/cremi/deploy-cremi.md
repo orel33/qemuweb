@@ -368,6 +368,29 @@ If `install` says that `/etc/qemuweb/server.args` exists and differs, an earlier
 (`sudoedit`), then run `./scripts/qwctl.sh install server --force` without the options of the server. If the server does not start after step 4, `./scripts/qwctl.sh logs server 40` gives the reason; the options are corrected in `/etc/qemuweb/server.args`.
 To go back, restore the two old unit files from the output kept above (`sudoedit`), then `sudo systemctl daemon-reload`.
 
+### Upgrading from 0.9.14: runners.json schema 3 (PRN01, one-time)
+
+The next release after 0.9.14 adds personal runners and the choice of a runner. `runners.json` changes to
+`schemaVersion` 3 and the server **refuses to start** on a schema 2 file. **Do not delete the file**: every remote runner
+would have to register again. The new fields are optional, so changing the number is enough. Run on the server as
+`qemuweb`, with the server stopped (the machines stay):
+
+```sh
+cd /srv/qemuweb
+./scripts/qwctl.sh stop server
+cp -p /etc/qemuweb/runners.json ~/runners.json.schema2                       # keep this copy
+sed -i 's/"schemaVersion": 2,/"schemaVersion": 3,/' /etc/qemuweb/runners.json
+grep schemaVersion /etc/qemuweb/runners.json                                 # "schemaVersion": 3,
+git pull --tags && npm ci
+./scripts/qwctl.sh start server
+./scripts/qwctl.sh logs server 20                                            # no "schemaVersion" error
+```
+
+`bindings.json` does not change, the runners need no new registration, and users reload the page. To go back to 0.9.14,
+restore the copy. A runner chosen for a session is kept in memory only: it is forgotten at each server restart. Students
+can then add their own runner (**My runner**); `--trust-proxy loopback` and the two Apache paths without OpenID
+(`/runner/connect`, `/api/runner/register`) are already what it needs.
+
 ### Upgrading from 0.9.10 to 0.9.11: rebuild both Debian images (IMG01)
 
 Update the server and **every runner** to the same version and restart them as usual (`git pull --tags && ./scripts/qwctl.sh

@@ -22,6 +22,8 @@
 // control plane does not hold on that runner is deleted on the runner (session.delete, see resync).
 // The server touches no file of any runner: aliases, session directories and their removal belong to the
 // runner (runner/runtime-tidy.js), which removes a session's directory at session.delete.
+// A user, or an administrator, may choose the runner of an empty session (setRunnerChoice): kept in
+// memory on the session, applied at each placement. A session with nodes stays where it is.
 // A server restart keeps the placed sessions: at start restore() turns each binding of bindings.json
 // (server/session-bindings.js, written by the server itself) into a workspace behind a placeholder client
 // (server/offline-runner.js), offline, for the owner of the binding. The hello of the bound runner
@@ -42,6 +44,7 @@ const {Session, SESSION_ID} = require('./session');
 const {createSessionBindings} = require('./session-bindings');
 const {createOfflineClient} = require('./offline-runner');
 const {UnboundClient} = require('./unbound-runner');
+const {POOL} = require('./runner-registry');
 
 const ENGINES = ['qemu', 'vbox'];
 const statusError = (message, status) => Object.assign(new Error(message), {status});
@@ -92,6 +95,11 @@ class SessionManager extends EventEmitter {
 
   sessionsOf(runnerId) { return this.list().filter(workspace => workspace.session.runnerId === runnerId).length; }
 
+  // No session keeps a revoked runner as its choice: they go back to automatic placement.
+  forgetRunnerChoice(runnerId) {
+    for (const {session} of this.list()) if (session.runnerChoice === runnerId) session.runnerChoice = null;
+  }
+
   bySession(sessionId) {
     const workspace = this.list().find(item => item.session.id === sessionId);
     if (!workspace) throw statusError('Unknown session.', 404);
@@ -101,15 +109,21 @@ class SessionManager extends EventEmitter {
   // Whether the session is placed on a runner.
   placed(workspace) { return workspace.session.runnerId !== null; }
 
+  // registry.pickRunner for this session: its owner, its choice and the sessions each runner holds.
+  pick({owner, session}, options = {}) {
+    return this.registry.pickRunner(owner, id => this.sessionsOf(id), {...options, choice: session.runnerChoice});
+  }
+
   // The runner an unplaced session would go to now (nothing is placed), or null when none is available.
-  candidate(login) {
-    try { return this.registry.pickRunner(login, id => this.sessionsOf(id), {log: false}); }
+  candidate(workspace) {
+    try { return this.pick(workspace, {log: false}); }
     catch (_) { return null; }
   }
 
   // The general settings of an unplaced session: its chosen engine, else the default of the runner it would go to.
-  unplacedSettings({owner, session}) {
-    const engines = this.candidate(owner)?.capabilities.engines || [];
+  unplacedSettings(workspace) {
+    const {session} = workspace;
+    const engines = this.candidate(workspace)?.capabilities.engines || [];
     const engine = session.engine || engines[0] || 'qemu';
     return {sessionId: session.id, engine, availableEngines: engines.length ? engines : [engine], unavailableHosts: [], hostsInUse: 0};
   }
@@ -118,7 +132,7 @@ class SessionManager extends EventEmitter {
   setUnplacedEngine(workspace, body) {
     const engine = body?.engine;
     if (!ENGINES.includes(engine) || Object.keys(body || {}).some(key => key !== 'engine')) throw new Error('Invalid session engine.');
-    const engines = this.candidate(workspace.owner)?.capabilities.engines;
+    const engines = this.candidate(workspace)?.capabilities.engines;
     if (engines && !engines.includes(engine)) throw new Error('VirtualBox is unavailable on this server.');
     if (engine !== this.unplacedSettings(workspace).engine) {
       workspace.session.engine = engine;
@@ -132,7 +146,7 @@ class SessionManager extends EventEmitter {
   // without a session from the runner it would go to, with its engine. Without a runner: no system, else 503.
   async forward(workspace, command, args) {
     let entry;
-    try { entry = this.registry.pickRunner(workspace.owner, id => this.sessionsOf(id), {log: command !== 'catalog.systems'}); }
+    try { entry = this.pick(workspace, {log: command !== 'catalog.systems'}); }
     catch (error) {
       if (command === 'catalog.systems') return [];
       throw error;
@@ -165,7 +179,7 @@ class SessionManager extends EventEmitter {
     if (this.placed(workspace)) return;
     workspace.placing = (async () => {
       const {session, runner, owner} = workspace;
-      const entry = this.registry.pickRunner(owner, id => this.sessionsOf(id));
+      const entry = this.pick(workspace);
       // Bound before the runner is asked: a crash in between leaves a binding without a session, never the reverse.
       this.bindings.set({id: session.id, owner, runnerId: entry.id, createdAt: session.createdAt});
       session.runnerId = entry.id;
@@ -198,6 +212,53 @@ class SessionManager extends EventEmitter {
     workspace.session.runnerId = null;
     workspace.session.engine = engine;
     this.unbound.adopt(workspace.runner);
+  }
+
+  // Chooses the runner of a session (`choice`: null, 'pool' or a runner ID; the rights and the state of
+  // the runner are checked, see registry.chosenRunner). Only for a session without any node: a placed one is
+  // released first, and refused (409) if it stays placed, since its working disks are on its runner.
+  async setRunnerChoice(workspace, choice) {
+    const current = () => this.workspaces.get(workspace.owner) === workspace;
+    if (this.deleting.has(workspace.owner) || !current()) throw statusError('This session was deleted; reload the page.', 409);
+    if (workspace.session.archiveBusy) throw statusError('Session archive operation in progress.', 409);
+    if (choice !== null && choice !== POOL) this.registry.chosenRunner(workspace.owner, choice, id => this.sessionsOf(id));
+    if (workspace.placing) await workspace.placing.catch(() => {});
+    if (workspace.releasing) await workspace.releasing;
+    // A placed session with no node left (its release was missed) moves at once.
+    await this.release(workspace);
+    if (!current()) throw statusError('This session was deleted; reload the page.', 409);
+    if (this.placed(workspace)) {
+      throw statusError(this.available(workspace)
+        ? 'The session has hosts or switches, and their disks stay on its runner: save the session (ZIP), Reset it, choose the runner, then load the ZIP.'
+        : 'The runner of this session is offline: the runner cannot be changed until it comes back or the session is dropped.', 409);
+    }
+    const {session, runner} = workspace;
+    session.runnerChoice = choice;
+    // An engine the new runner does not have is forgotten.
+    const engines = this.candidate(workspace)?.capabilities.engines;
+    if (session.engine && engines && !engines.includes(session.engine)) session.engine = null;
+    // The pages reload what depends on the runner: engines and systems.
+    runner.events.emit('general-settings-changed', {sessionId: session.id, engine: this.unplacedSettings(workspace).engine});
+    runner.events.emit('nodes-changed', {nodeId: null});
+    return {choice};
+  }
+
+  // What a user (or, for one session, an administrator) is shown: where the session runs or will run, and
+  // the runners it may be given. A simplified list: names, states and loads only, never an address, a path,
+  // a warning or another user's personal runner.
+  //   {placed, choice, runner: {name, mine, online} | null, options: [{id, name, mine, state, sessions, maxSessions}]}
+  // options: the shared runners that can take a session now, and the user's own one whatever its state
+  // (state: 'available', or why it cannot take the session).
+  runnerView(workspace) {
+    const {owner, session} = workspace;
+    const describe = entry => ({id: entry.id, name: entry.name, mine: entry.ownerLogin === owner, sessions: this.sessionsOf(entry.id),
+      maxSessions: entry.capabilities?.limits?.maxSessions ?? null, state: this.registry.problem(entry, this.sessionsOf(entry.id)) || 'available'});
+    const options = this.registry.list().filter(entry => this.registry.allows(entry, owner)).map(describe)
+      .filter(option => option.mine || option.state === 'available');
+    const placed = this.placed(workspace);
+    const entry = placed ? this.registry.get(session.runnerId) : null;
+    return {placed, choice: session.runnerChoice, options,
+      runner: placed ? {name: entry?.name || session.runnerId, mine: entry?.ownerLogin === owner, online: this.available(workspace)} : null};
   }
 
   // Releases a placed session that has no node any more: the runner deletes it only if it is still

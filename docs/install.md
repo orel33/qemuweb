@@ -118,6 +118,25 @@ options; a refused option prints `<program>: <message>` and a `Usage:` line, exi
 After a server restart, the runner's sessions are restored offline and bound again when the runner reconnects
 (a few seconds): users find their machines still running.
 
+## Run your own runner
+
+Any user can add one machine of their own as a runner for their session, from **My runner** in the web page
+([user guide](user-guide.md#my-runner)). The machine needs Linux with **QEMU** (with VDE; access to `/dev/kvm`, the `kvm`
+group, for speed and for most systems), **VDE**, `qemu-img`, `genisoimage`, `tcpdump`, **Node.js 24**, a copy of the
+QemuWeb directory in the **same version as the server** (`npm ci` done), and the **system images built there** with
+`./scripts/prepare.sh` (a system without its image there is not offered). Then, as your normal account (never root):
+
+```sh
+./scripts/runner.sh register --url URL --token TOKEN     # the command that "My runner" shows, once
+./scripts/runner.sh run                                  # keep it running
+```
+
+It only dials out to the server (no port to open). The token of the runner is written in
+`~/.config/qemuweb-runner/runner.json` (`register --force` replaces it, after a revocation). The sessions live under
+`/tmp` by default: a reboot of the machine loses them, so save the session ZIP. The server must be reachable from that
+machine: behind the usual HTTPS front end it is; a server started by hand needs `--bind ADDRESS` (then `http://` in clear
+text, which the shown command marks with `--insecure`: a trusted network only).
+
 ## Images
 
 `scripts/prepare.sh` prepares the systems listed in [`config.json`](../config.json):

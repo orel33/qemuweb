@@ -18,6 +18,8 @@ import {initSockets} from './socket.js';
 import {initObserve} from './observe.js';
 import {initCaptureDialog} from './capture-dialog.js';
 import {initAbout, watchAboutLink} from './about.js';
+import {initRunnerPicker} from './runner-picker.js';
+import {initMyRunner} from './my-runner.js';
 
 initAccount();
 initTerminals();
@@ -36,5 +38,7 @@ initHostSettings();
 initSockets();
 initObserve();
 initCaptureDialog();
+initRunnerPicker();
+initMyRunner();
 initAbout();
 watchAboutLink();

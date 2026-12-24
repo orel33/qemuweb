@@ -13,7 +13,7 @@ or logging out stops nothing, and several tabs of one user share the session.
 
 A session runs on a runner (a machine that executes the virtual machines), chosen when the session
 first needs one: when its first host or switch is created, or a topology, an example or a session
-ZIP is loaded. An empty session needs no runner. If no runner is available at that moment, the
+ZIP is loaded (see [Choosing a runner](#choosing-a-runner)). An empty session needs no runner. If no runner is available at that moment, the
 creation or the load answers *No runner is available*; reading the empty session never does.
 
 The bottom-left toolbar also has **Resume all** (start every stopped switch,
@@ -125,7 +125,7 @@ Every change and reload is written to `admin.log`.
 **Sessions** lists every session, the admin's own marked: user, session ID (8 hex characters, as in the runtime
 directory `sessions/<id>/`, `status.sh` and the logs), state (**active**: at least one running node, or
 **idle**), runner (the runner the session is placed on: its name and ID, for example `salle-12 (r-1a2b3c4d)`,
-**local** for the local runner, **not placed** for a session without any node, which no runner holds), creation date, nodes, running VMs, reserved RAM, CPU and last
+**local** for the local runner, **not placed** for a session without any node, which no runner holds, with the runner chosen for it if any; the **Runner** button of an empty session chooses it, see [Choosing a runner](#choosing-a-runner)), creation date, nodes, running VMs, reserved RAM, CPU and last
 activity (the owner's requests and console input; an admin observing does not
 count). Next to each user, a green dot shows **online** when a session page of that
 user is connected (**online ×n** for several tabs; the tooltip gives the count),
@@ -292,6 +292,44 @@ The **Log** view of a host also shows its **boot time**: at each start, resume, 
 `# Boot time: 7.2 s (login prompt)` gives the time from the launch of the virtual machine to the first login prompt on
 the boot console (ttyS0), as in `scripts/measure-image.py`. It depends on the load of the machine, and a system that shows
 no login prompt on ttyS0 (OpenWrt) gets no such line.
+
+### Choosing a runner
+
+When there is something to choose (you have [a runner of your own](#my-runner), or the server has several shared runners),
+the header shows **Runner:** next to **Engine:**.
+
+- **While the session is empty** it is a list: **Automatic** (your own runner when it is online, else the least loaded
+  runner of the server), **My runner**, **The server** (the shared runners only, never yours), and each shared runner that
+  can take a session now, with its load. A runner you choose is used or nothing: if it is offline, paused or full when the
+  session needs it, the creation or the load says so; choose another one or **Automatic**.
+- **Once the session has a host or a switch** it says where it runs (*Running on: my runner* or *the server*), and *runner
+  offline* when that runner is away. A session does not move, because the working disks of its hosts are on its runner. To
+  move it: **Save Session** (ZIP, with the working disks if you need them), **Reset session**, choose the runner, then
+  **Load Session**.
+
+The choice is kept while the server runs (a **Reset** keeps it) and is forgotten when the server restarts: the session is
+then **Automatic** again. An administrator can choose the runner of any empty session (**Admin**, **Sessions**, **Runner**).
+
+### My runner
+
+A **personal runner** is a machine of yours that runs your hosts and switches instead of the server. It accepts only your
+session, and you can have one. The **My runner** button next to your name shows it and lets you add or remove it:
+
+1. Prepare the machine: see [Run your own runner](install.md#run-your-own-runner).
+2. **My runner**, **Create registration token**: the command to run on that machine is shown **once**. The token works
+   once, for 15 minutes; a new one replaces it. At most 5 tokens a day.
+3. On the machine, run that command (`./scripts/runner.sh register --url URL --token TOKEN`), then
+   `./scripts/runner.sh run`, and keep it running.
+
+The dialog then shows the state of the runner (online, offline since), its engines, CPU, memory and systems. A new or
+loaded session goes there while it is online; a session that already exists stays where it is. If the runner goes away,
+the session shows **runner offline** and comes back when it reconnects, within the grace period of the server
+(`--runner-grace`, 300 seconds by default); after that the session is dropped. **Revoke** disconnects and forgets the
+runner: the session on it, if any, is lost, so save it first. The button is disabled, with the reason,
+when the server is only reachable from its own machine.
+
+> Personal runners are for **trusted users** (beta): until the hardening milestone the server does not check everything a
+> runner sends.
 
 ### The session engine
 

@@ -3,6 +3,7 @@ import {generalSettings, machines, store} from './state.js';
 import {appendLog, finishReplay, fitTerminal, fitTerminals, panes, refreshLogViews, renderConsoleView, renderLogView, selectPaneConsole, syncConsoleScroll, updateConsoleHint, updatePaneViewControls, viewChannel} from './terminal.js';
 import {captureView, renderTabs, showPage, showStatusError, updateControls} from './workspace.js';
 import {updateEngineSelect} from './engine-select.js';
+import {refreshRunnerPicker} from './runner-picker.js';
 import {followEngineChange, scheduleSessionSync, syncSessionsFromServer} from './nodes.js';
 import {sessionLost} from './api.js';
 import {liveConnectionLost, receiveLiveData, receiveLiveEnd} from './capture-live.js';
@@ -146,6 +147,7 @@ export function initSockets() {
   socket = io(socketOptions({main: true}));
   panes.forEach(attachPaneSocket);
   socket.on('nodes-changed', event => {
+    refreshRunnerPicker();
     const machine = event && machines.get(event.nodeId);
     if (!machine) { scheduleSessionSync(); return; }
     machine.running = event.running;
@@ -171,13 +173,15 @@ export function initSockets() {
   socket.on('capture-live-data', receiveLiveData);
   socket.on('capture-live-end', receiveLiveEnd);
   socket.on('disconnect', liveConnectionLost);
-  socket.on('connect', () => { syncSessionsFromServer(); loadGraphicLayout(); publishView({force: true}); loadAllCaptures(); });
+  socket.on('connect', () => { refreshRunnerPicker(); syncSessionsFromServer(); loadGraphicLayout(); publishView({force: true}); loadAllCaptures(); });
   // The runner of the session is offline (a network cut; the machines keep running) or back.
   socket.on('runner-state', ({online}) => {
+    refreshRunnerPicker();
     if (!online) showStatusError('Runner offline, reconnecting…');
     else { syncSessionsFromServer(); loadGraphicLayout(); publishView({force: true}); }
   });
   socket.on('general-settings-changed', event => {
+    refreshRunnerPicker();
     if (event?.engine && ['qemu', 'vbox'].includes(event.engine)) {
       followEngineChange(event.engine)
         .then(warning => { if (warning) showStatusError(warning); })
@@ -186,6 +190,7 @@ export function initSockets() {
   });
   socket.on('node-renamed', event => { const machine = machines.get(event.nodeId); if (machine) { machine.hostname = event.name; renderTabs(); if (machine.id === store.activeId) updateControls(); } });
   socket.on('nodes-removed', event => {
+    refreshRunnerPicker();
     for (const id of event.ids || []) machines.delete(id);
     forgetCaptures(event.ids || []);
     showPage();
