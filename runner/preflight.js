@@ -67,13 +67,18 @@ function findCommand(value, extraDirs = []) {
   throw new Error(`not found in PATH: ${value}`);
 }
 
+// A program that was found but cannot be used; docs: the documentation section that says what to do.
+function unusable(reason, docs) {
+  return Object.assign(new Error(reason), {docs});
+}
+
 // QemuWeb starts every host with -monitor: a QEMU built without HMP exits at once. The probe runs
 // no guest and no disk, it quits from the monitor it asks for.
 function checkMonitor(qemu) {
   const result = spawnSync(qemu, ['-machine', 'none', '-nodefaults', '-display', 'none', '-S', '-monitor', 'stdio'],
     {input: 'quit\n', encoding: 'utf8', timeout: 5000, maxBuffer: 65536});
   if (/HMP monitor is not available/.test(`${result.stdout}\n${result.stderr}`)) {
-    throw new Error('no HMP monitor (built without --enable-hmp). See docs/install.md > Troubleshooting > QEMU without the HMP monitor.');
+    throw unusable('no HMP monitor (built without --enable-hmp)', 'docs/install.md > Troubleshooting > QEMU without the HMP monitor');
   }
   if (result.error) throw result.error;
 }
@@ -93,8 +98,10 @@ function resolveCommands(root) {
     const configured = local[key] || process.env[key] || defaultCommand;
     const source = local[key] ? '.env.local' : process.env[key] ? 'environment' : '.env';
     const setting = `${key}=${configured ?? ""}, ${source}`;
+    // Set once the program is found: a later error means it is there but unusable.
+    let resolved;
     try {
-      const resolved = findCommand(configured, extraDirectories[key]);
+      resolved = findCommand(configured, extraDirectories[key]);
       // vdeterm treats its first argument as a management socket and has no version flag.
       if (key !== 'VDETERM') {
         const result = spawnSync(resolved, ['--version'], {encoding: 'utf8', timeout: 5000, maxBuffer: 65536});
@@ -105,7 +112,7 @@ function resolveCommands(root) {
         const result = spawnSync(resolved, ['-netdev', 'help'], {encoding: 'utf8', timeout: 5000, maxBuffer: 65536});
         if (result.error) throw result.error;
         if (!/(^|\s)vde(\s|$)/m.test(`${result.stdout}\n${result.stderr}`)) {
-          throw new Error('QEMU lacks VDE support. See docs/install.md > Troubleshooting > QEMU without VDE support.');
+          throw unusable('no VDE support', 'docs/install.md > Troubleshooting > QEMU without VDE support');
         }
         checkMonitor(resolved);
       }
@@ -119,7 +126,12 @@ function resolveCommands(root) {
         commands[key] = null;
         const engine = Object.keys(engineKeys).find(name => engineKeys[name].includes(key));
         const effect = engine ? `${engineNames[engine]} hosts disabled` : 'the live view of captures is unavailable';
-        cli.skipped(`${label}  unavailable (${error.message}); ${effect}  (${setting})`);
+        // Not installed is a neutral line; installed but broken is a failure line. Neither stops the runner.
+        if (!resolved) cli.skipped(`${label}  unavailable (${error.message}); ${effect}  (${setting})`);
+        else {
+          const see = error.docs ? `  See ${error.docs}.` : '';
+          cli.failure(`${label}  ${resolved}: ${error.message.replace(/\.$/, '')}; ${effect}  (${setting})${see}`);
+        }
       }
     }
   }
