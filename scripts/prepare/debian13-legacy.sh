@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/debian-iso.sh"
 parse_prepare_mode "$@"
 
 id=debian13-legacy
@@ -9,23 +10,35 @@ id=debian13-legacy
 source_dir="$SOURCES/$id"
 raw="$IMAGES/$id.raw"
 vdi="$IMAGES/$id.vdi"
-iso_name=debian-13.7.0-amd64-netinst.iso
-iso="$source_dir/$iso_name"
 sums="$source_dir/SHA512SUMS"
 base_url=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
 mkdir -p "$source_dir"
 
 if prepare_sources; then
+  # An ISO already there is reused without network. For a first download, the listing is fetched
+  # again (an older one may remain) and names the current point release.
+  if ! iso_name=$(local_netinst "$source_dir" 13); then
+    rm -f "$sums"
+    fetch_file "$base_url/SHA512SUMS" "$sums"
+    iso_name=$(netinst_from_sums "$sums" 13)
+  fi
+  fetch_file "$base_url/$iso_name" "$source_dir/$iso_name"
+  [[ -s "$sums" ]] || fetch_file "$base_url/SHA512SUMS" "$sums"
+  if ! sums_lists "$sums" "$iso_name"; then
+    echo "prepare.sh: $sums has no entry for $iso_name: put the SHA512SUMS of that release there," >&2
+    echo "  or delete the ISO to download the current one." >&2
+    exit 1
+  fi
   # Verify the installer media before extracting its kernel and initrd for an
   # unattended serial-console installation.
-  fetch_file "$base_url/$iso_name" "$iso"
-  fetch_file "$base_url/SHA512SUMS" "$sums"
   (cd "$source_dir" && grep -E "[ *]${iso_name//./\\.}$" SHA512SUMS | sha512sum -c -)
 fi
 if ! prepare_images; then exit 0; fi
 
 if [[ ! -s "$raw" ]]; then
-  [[ -s "$iso" ]] || { echo "Missing source ISO: $iso (run --sources first)." >&2; exit 1; }
+  iso_name=$(local_netinst "$source_dir" 13) ||
+    { echo "Missing source ISO: $source_dir/debian-13.*-amd64-netinst.iso (run --sources first)." >&2; exit 1; }
+  iso="$source_dir/$iso_name"
   require_commands isoinfo python3 qemu-system-x86_64 qemu-img
   # Fail in seconds, before any VM starts, when the installer could not reach the mirrors.
   check_debian_mirrors "$id"

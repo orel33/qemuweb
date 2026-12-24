@@ -297,8 +297,10 @@ shell scripts, `node --check` on the changed test, Python parsing of `measure-im
 - **Packages are not upgraded** during the build (`pkgsel/upgrade none`, unchanged). After `apt-get update`,
   `apt-get -s upgrade` listed 15 packages in the new image and 18 in the old one, among them `libc6` and `apt` in
   both. The Kerberos libraries are in the list of the new image only: the old one already had their newer version.
-- The installer URL names `debian-13.7.0` under `current/`: with the ISO already in `sources/` the build is not
-  affected, but a first download will fail once Debian publishes the next point release (unchanged).
+- The point release of the installer is not fixed (BUG12): a first download takes the `debian-13.x.y` netinst ISO
+  named by the `SHA512SUMS` of `current/`, and an ISO already in `sources/` is kept. Two builds made at different
+  times can therefore use different point releases. Once Debian 14 is the current release, a first download fails
+  with a message: the ISO of Debian 13 then has to be put in `sources/debian13-legacy/` by hand.
 - **SSH host keys** are the same on every host of a base image (unchanged). A host never updates itself.
 - **Left as they are**, possible later gains: systemd asks the serial terminal for its size, which costs about 0.65 s
   when nothing answers (giving `systemd.tty.rows.ttyS0` and `columns` would fix the size of every login);
