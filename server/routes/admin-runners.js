@@ -14,8 +14,9 @@
 //                                           runner, 503 offline or not ready, 504 no answer within statusTimeoutMs (5 s); not audited
 // The rows are the same for every runner, "local" included (its record is created at start by --local-runner): there is no flag that tells them apart. A runner summary: {id, name, state, paused,
 // lastSeen, address, directory, pid, engines, kvm, cpus, memoryBytes, systems, warnings, sessions,
-// maxSessions, graceLeft}; graceLeft is the number of seconds before the sessions of an offline runner are dropped (null when no grace runs); state is online, starting, offline or revoked; directory and pid are what the runner
+// maxSessions, graceLeft, owner}; owner is the user of a personal runner, null for a shared one; graceLeft is the number of seconds before the sessions of an offline runner are dropped (null when no grace runs); state is online, starting, offline or revoked; directory and pid are what the runner
 // announced (text for the administrator, never used). Never a token or a token hash.
+// Administrators see every runner, the personal ones included, and may pause or revoke them.
 // connectHint is the command that starts the local runner, while no runner is online and the server runs with --local-runner; null otherwise.
 const express = require('express');
 const {LIFETIMES_MINUTES} = require('../runner-registration');
@@ -36,7 +37,8 @@ function summarize({entry, record, sessions, graceLeft = null}) {
     directory: live ? entry.runtimeRoot ?? null : null, pid: live ? entry.pid ?? null : null,
     engines: capabilities.engines || [], kvm: capabilities.kvm === true, cpus: capabilities.cpus ?? null,
     memoryBytes: capabilities.memoryBytes ?? null, systems: Object.keys(capabilities.images || {}).sort(),
-    warnings: capabilities.warnings || [], sessions, maxSessions: capabilities.limits?.maxSessions ?? null, graceLeft: live ? null : graceLeft
+    warnings: capabilities.warnings || [], sessions, maxSessions: capabilities.limits?.maxSessions ?? null, graceLeft: live ? null : graceLeft,
+    owner: record.ownerLogin || null
   };
 }
 
@@ -49,7 +51,7 @@ function runnerSummaries({registry, manager, store}) {
 // The command that starts the local runner, or null when a runner is online or the server has no --local-runner.
 // `host`: the address the local runner dials (common/bind.js runnerHost of --bind). `runtime`: the --runtime of the server when it was given, else null (the runner then finds the token file of the default directory of the port).
 function connectHint({runners, port, host = DEFAULT_ADDRESS, runtime = null, localRunner = false}) {
-  if (!localRunner || runners.some(runner => runner.state === 'online')) return null;
+  if (!localRunner || runners.some(runner => runner.state === 'online' && !runner.owner)) return null;
   const options = [port === DEFAULT_PORT ? '' : `--port ${port}`, host === DEFAULT_ADDRESS ? '' : `--host ${host}`, runtime ? `--token-file ${tokenFilePath(runtime)}` : ''].filter(Boolean);
   return ['./scripts/runner.sh', ...options].join(' ');
 }
@@ -68,6 +70,18 @@ const registerCommand = (origin, token) => {
   const plainRemote = origin.startsWith('http://') && !isLoopbackHostname(new URL(origin).hostname);
   return `./scripts/runner.sh register --url ${origin} --token ${token}${plainRemote ? ' --insecure' : ''}`;
 };
+
+// After a revocation (here, or a user's own in server/personal-runners.js): the runner is disconnected;
+// nothing will return from it, so its sessions are dropped at once, not after the grace period, and no
+// empty session keeps it as its chosen runner.
+function disconnectRevoked(manager, id) {
+  const entry = manager.registry.get(id);
+  if (entry && entry.state !== 'lost') entry.client.close();
+  manager.dropRunnerSessions(id, 'runner lost');
+  manager.forgetRunnerChoice(id);
+  // A personal runner is not listed to its user any more (a shared one stays, lost, like any offline one).
+  if (entry?.ownerLogin) manager.registry.remove(id);
+}
 
 function createRunnersRouter({manager, store, tokens, audited, port, host, runtime = null, localRunner = false, graceSeconds, trustProxy = false, statusTimeoutMs = 5000}) {
   // A number, or a function: --runner-grace may change while the server runs.
@@ -138,10 +152,7 @@ function createRunnersRouter({manager, store, tokens, audited, port, host, runti
     audited(req, res, 'revoke-runner', {runnerId: id}, async () => {
       recordOf(id);
       store.change(id, {revoked: true});
-      const entry = registry.get(id);
-      if (entry && entry.state !== 'lost') entry.client.close();
-      // Nothing will return from a revoked runner: its sessions are dropped at once, not after the grace period.
-      manager.dropRunnerSessions(id, 'runner lost');
+      disconnectRevoked(manager, id);
       return summaryOf(id);
     });
   });
@@ -174,4 +185,4 @@ function createRunnersRouter({manager, store, tokens, audited, port, host, runti
   return router;
 }
 
-module.exports = {createRunnersRouter, runnerSummaries, connectHint, publicOrigin, registerCommand};
+module.exports = {createRunnersRouter, disconnectRevoked, summarize, runnerSummaries, connectHint, publicOrigin, registerCommand};

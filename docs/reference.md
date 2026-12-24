@@ -229,7 +229,7 @@ inbound port. Setup, nginx and systemd are in [docs/deployment.md](deployment.md
    stops no machine: the runner reconnects (2 s, doubling up to 30 s) and the server resynchronises.
    If the server refuses the token (revoked), the runner stops its machines and exits with status 78.
 
-The server places each new session on the least loaded online runner that is not paused (the earliest registered on a tie); a session stays on its runner. While a runner is offline, its sessions
+The server places each new session on its user's personal runner when it can take it, else on the least loaded online shared runner that is not paused (load: sessions over `maxSessions`, over 10 for a runner without a limit; the earliest registered on a tie); a session stays on its runner. A runner chosen for the session (`PUT /api/session-runner`) is used instead, or the placement is refused. While a runner is offline, its sessions
 are kept for `--runner-grace` seconds and answer 503 "offline" (the page says "Runner offline,
 reconnecting…"); then they are dropped. This holds for every runner, the local one included. After a server restart the sessions listed in the server's `bindings.json`
 are restored offline at once, for the owner of the binding, so that a user never gets a second session on another runner; they are bound again when their runner reconnects and reports them
@@ -265,6 +265,22 @@ only for this machine unless `--insecure` is given (with a warning).
 
 The environment variables are those of the local runner above. The tokens are never printed: the
 `Options` block shows `********` for `--token`, and the runner file is only reported by its path.
+
+### Personal runners and the runner of a session
+
+Routes of any signed-in account (JSON):
+
+| Route | Effect |
+| --- | --- |
+| `GET /api/my-runner` | `{available, reason, runner, token, limits}`: the caller's personal runner and pending token |
+| `POST /api/my-runner/token` | `{token, expiresAt, command}`, shown once: 15 minutes, single use, one pending, 5 a day (429), one runner per user (409); 409 when the server has no address another machine can use |
+| `DELETE /api/my-runner/token` | cancels the pending token |
+| `DELETE /api/my-runner` | revokes the runner: disconnected, forgotten, its sessions dropped |
+| `GET /api/session-runner` | `{placed, choice, runner, options}` of the caller's session (of the observed one for an administrator) |
+| `PUT /api/session-runner` `{runner}` | `null` (automatic), `"pool"` or a runner ID; 404 not theirs, 503 cannot take a session, 409 while the session has nodes; refused through an observation |
+
+Administrator: `GET` and `PUT /api/admin/sessions/:login/runner` (same view and choice for the session of `login`, its
+owner's rights: shared runners and their own). The choice is memory only: forgotten at a server restart.
 
 ## systemd services: `scripts/qwctl.sh`
 

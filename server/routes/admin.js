@@ -10,6 +10,7 @@ const path = require('path');
 const express = require('express');
 const {LOG_NAMES, readLogTail} = require('../audit');
 const {createRunnersRouter} = require('./admin-runners');
+const {readChoice} = require('../runner-choice');
 const {LOGIN_PATTERN, readUsers, createAccount, setPassword, setRole, setDisabled, removeAccount} = require('../auth/users-store');
 
 // Summary of one session for the supervision table: the control plane's own fields, and the
@@ -18,6 +19,7 @@ const {LOGIN_PATTERN, readUsers, createAccount, setPassword, setRole, setDisable
 // A session whose runner is offline (a network cut, a restart) is listed with zero counts and runnerOffline: true,
 // so that one lost runner does not hide the other sessions. runnerId is the runner the session is placed on,
 // null (placed: false) for a session without any node, which no runner holds (its counts are zero).
+// runnerChoice: the runner chosen for the session (null: automatic), applied when it is placed.
 // runnerName: the name of the session's runner (its record, "local" for the local runner), null when it is not placed.
 async function sessionSummary({owner, session, runner}, adminLogin, browsers = 0, runnerName = null) {
   let counts, runnerOffline = false;
@@ -30,7 +32,7 @@ async function sessionSummary({owner, session, runner}, adminLogin, browsers = 0
   return {
     login: owner, own: owner === adminLogin, browsers, runnerOffline, sessionId: session.id, runnerId: session.runnerId,
     runnerName: session.runnerId === null ? null : runnerName || session.runnerId,
-    placed: session.runnerId !== null, createdAt: session.createdAt,
+    placed: session.runnerId !== null, runnerChoice: session.runnerChoice ?? null, createdAt: session.createdAt,
     lastActivity: session.lastActivityAt, nodes: counts.nodes, hosts: counts.hosts, switches: counts.switches,
     runningHosts: counts.runningHosts, runningSwitches: counts.runningSwitches, reservedRamMb: counts.reservedRamMb,
     cpuPercent: counts.cpuPercent, active: counts.active
@@ -114,8 +116,9 @@ function adminPage(root) {
 // server/ws-transports.js: the Connections panel); logDir holds admin.log and users.log; `port` is the
 // server's port and `runtime` its --runtime when given, else null, `localRunner` whether it runs with --local-runner (the Runners panel, routes/admin-runners.js,
 // which also takes the runners store, the registration tokens, --runner-grace and whether a proxy is trusted).
+// personal: server/personal-runners.js, so that removing an account also removes its runner.
 // serverSettings: the options of the server, those that may change and the proxy key reload (server/admin-settings.js).
-function createAdminRouter({manager, auth, audit, disconnectUser, browsers, connections, logDir, port, host, runtime, localRunner = false, runnerStore, runnerTokens, runnerGrace, trustProxy, serverSettings}) {
+function createAdminRouter({manager, auth, audit, disconnectUser, browsers, connections, logDir, port, host, runtime, localRunner = false, runnerStore, runnerTokens, runnerGrace, trustProxy, serverSettings, personal = null}) {
   const router = express.Router();
   const usersFile = auth.usersFile;
   router.use(auth.requireAdmin);
@@ -215,6 +218,19 @@ function createAdminRouter({manager, auth, audit, disconnectUser, browsers, conn
     }, () => 409);
   });
 
+  // The runner of a session: what may be chosen for it (SessionManager.runnerView, the owner's rights: the
+  // shared runners and their own one), and the choice an administrator makes for an empty session.
+  router.get('/sessions/:login/runner', (req, res) => {
+    try { res.json(manager.runnerView(workspaceOf(req.params.login))); }
+    catch (error) { res.status(error.status || 500).json({error: error.message}); }
+  });
+  router.put('/sessions/:login/runner', (req, res) => {
+    const {login} = req.params;
+    const choice = readChoice(req.body);
+    if (choice === undefined) return res.status(400).json({error: 'Give the runner: null, "pool" or a runner ID.'});
+    audited(req, res, 'set-session-runner', {login, runner: choice || 'automatic'}, () => manager.setRunnerChoice(workspaceOf(login), choice), () => 409);
+  });
+
   router.get('/users', (_req, res) => {
     res.json(readUsers(usersFile).map(user => ({login: user.login, role: user.role, disabled: !!user.disabled, password: !!user.hash})));
   });
@@ -255,7 +271,12 @@ function createAdminRouter({manager, auth, audit, disconnectUser, browsers, conn
     audited(req, res, 'remove-account', target, async () => {
       removeAccount(usersFile, login);
       disconnectUser(login);
-      const sessionDeleted = await manager.remove(login, req.user.login);
+      // The runner of the user first: a session on it is dropped with it, even while that runner is offline
+      // (it stops its machines once refused), so that nothing is left to a later account of the same login.
+      const had = !!manager.get(login);
+      const runnerId = personal?.removeAccount(login) || null;
+      if (runnerId) target.runnerId = runnerId;
+      const sessionDeleted = await manager.remove(login, req.user.login) || (had && !manager.get(login));
       return {login, removed: true, sessionDeleted};
     }, accountErrorStatus);
   });

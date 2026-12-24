@@ -66,34 +66,19 @@ Sizes of tasks: S about an hour, M half a day, L a day or more.
 
 Two features for the labs, decided as the top of the list. They are independent of milestones 6 to 10 and can start at once.
 
-- [ ] **PRN01** (L, **priority**) **A student registers their own runner.** A user with the role `student` can create a registration
-  token and enroll a machine of theirs as a runner that **belongs to them**, without an administrator (today only an administrator
-  creates tokens, in `/admin -> Runners`). Design: "Personal runners (design)" in milestone 7. What already exists helps: a
-  registration token already records who created it (`by`, returned by `redeem`), and the runner registry already has an
-  `ownerLogin` field (`server/runner-registry.js`, "reserved, unused"); `pickRunner(login, ...)` already receives the login and ignores it.
-  - **Server**: routes open to any signed-in account (`/api/my-runner` or similar: create a token, list my runner and my pending
-    tokens, revoke), the token and the runner record in `runners.json` get the owner's login, the registration route copies the creator's
-    login to the new runner, the registry sets `ownerLogin`; a student sees and revokes only their own, an administrator sees
-    every runner with its owner in `/admin -> Runners`.
-  - **Limits**: one personal runner per user to start with, a registration token valid 15 minutes and single use, a small number of
-    creations per day and per user (stored, so a restart does not reset it), at most the existing cap of pending tokens.
-  - **Placement** (`pickRunner`): a **new or loaded** session of a user goes to that user's own runner when it is online, otherwise to the
-    shared pool as today; an existing session stays where it is (Save then Load moves one); a personal runner accepts **only its owner's
-    sessions**, never another user's (the one isolation rule, kept before any quota); a shared runner never receives a runner token
-    of a student. A session whose runner is offline shows "runner offline" and comes back when it reconnects.
-  - **Trust, said plainly**: in this first slice the server does not yet validate everything a student's runner sends (that is SEC03, in
-    milestone 8): until then personal runners are for **trusted students** (beta), the runner only ever receives commands for its owner's
-    session, and the token, the owner and every action are audited (`users.log`, `admin.log`). No quotas yet.
-  - **Tests**: the routes and rights (a student can create, list and revoke only their own; an administrator sees all; a third party
-    cannot use someone's token), the registration with an owner, the placement rules (own runner first, never another user's, fallback to
-    the pool, existing session stays), the limits and the daily counter; the full path by hand with a second machine.
-- [ ] **PRN02** (M, **priority**, after PRN01) **The "My runner" page and the offline message.** In the account menu of every signed-in user:
-  create the token (shown once, with its expiry), the command to paste (`./scripts/runner.sh register --url URL --token TOKEN`, then
-  `run`), the state of my runner (online, offline since, engines, memory), revoke it, and a short help text of what a personal runner is
-  and what the student's machine needs (QEMU, VDE, Node, the images: until PRN03, the local `images/` built by `prepare.sh`). The session
-  bar shows "Running on: my runner / the server" and "runner offline" when the runner of the session is away. Disabled with a reason when
-  the server has no public URL for runners configured. English UI text, phone width, unit tests for the pure parts, the user guide and
-  the install documents (a short "Run your own runner" section), a manual check with a second machine.
+- [x] **PRN01** (L, **priority**) **A student registers their own runner, and the runner of a session can be chosen.**
+  Any signed-in user creates a registration token (15 minutes, single use, one pending, 5 a day, counted in `runners.json`,
+  schema 3) and enrolls one machine of theirs, which accepts only their session (`/api/my-runner`). Placement: the own
+  runner first for a new or loaded session, else the shared pool; a user may instead choose the pool, a usable shared
+  runner or their own one for an **empty** session, and an administrator may assign any empty session (never another
+  user's personal runner). The choice is kept in memory and forgotten at a server restart; a session with nodes does not
+  move (Save the ZIP, Reset, choose, Load). Until **SEC03** personal runners are for trusted students.
+  Follow-up: a one-click "Move session" doing that sequence.
+- [x] **PRN02** (M, **priority**) **The "My runner" page and the offline message.** The **My runner** button next to the
+  account name (token shown once with its expiry and the command, state of the runner, revoke, help), the **Runner:** list
+  or *Running on: …* / *runner offline* next to **Engine:** in the header, the **Runner** action and the **Owner** column in
+  `/admin`. Disabled with a reason when the user reaches the server through a loopback address. Still to check by hand with
+  a second machine ([test/tests.md](../test/tests.md)).
 - [x] **VBX01** (M, **PRIORITY: repair**) The **VirtualBox engine no longer starts a host** (reported by the user on 20 November 2026). Nothing in the engine
   code changed since 0.9.0 (`runner/engines/vbox.js` is untouched; the runner changes since then are the capture hooks and the
   TCPDUMP check, which do not run for a VirtualBox host), and the runner's start-up check still finds `VBoxManage`, so the
@@ -394,12 +379,12 @@ What separates a deployment that works from one you can operate calmly.
     design step: a written decision in `docs/architecture.md` validated by the user (what the server may still read,
     how the aliases are served, the trust model, the migration of the tests), then implementation tasks. No code
     before the decision.
-- [ ] **RUN04** (M, after 0.9.7) **Several runners: status, placement, test.** To do before PRN01, which changes the placement.
+- [ ] **RUN04** (M, after 0.9.7) **Several runners: status, placement, test.**
+  - Done with PRN01: the load comparison (a runner without a limit now counts over a nominal 10 sessions).
   - `scripts/status.sh`: the name, ID and kind (local, remote) of each runner, read from the runner file (the token is never printed), and the
     URL of a remote one. Today a remote runner, which has no `--port`, is always shown as "waiting for a server", and its sessions may miss
     their owner and age when its directory is not on its command line. `status.sh` cannot tell whether a remote runner is connected: it claims nothing (`/admin` -> Runners does).
-  - Placement (`pickRunner`, `server/runner-registry.js`): the load mixes a ratio (sessions / `maxSessions`) with a plain count, so a runner
-    without a limit and 1 session looks busier than a runner at 9 of 10; the local runner cannot have a `maxSessions`; the engines and
+  - Placement (`pickRunner`, `server/runner-registry.js`): the local runner cannot have a `maxSessions`; the engines and
     systems of a runner are not compared with what the session needs.
   - An integration test with several real runners (VDE only): one local and two remote, the distribution over several users, a pause, a
     reached limit, the cut of one runner without effect on the others, the return on the right runner.
@@ -485,7 +470,7 @@ runner are on the same computer.
 
 - [ ] A server restart leaves the sessions of a remote runner in place.
 - [ ] The administrator can force the loss of the sessions of a runner.
-- [ ] A student creates their token, registers a lab workstation and their session lands on it; another student cannot
+- [x] A student creates their token, registers a lab workstation and their session lands on it; another student cannot
   place theirs there.
 - [ ] A lab workstation finds the images through the shared directory or the download.
 
@@ -1109,7 +1094,7 @@ Things noticed with no milestone yet. Move one into a milestone when it is sched
 | Server restart | Local runner: sessions adopted again. Remote runner: sessions dropped today, the binding will be persisted (PST01) |
 | Inactive sessions | No expiry: the administrator cleans up by hand from `/admin` |
 | Sessions per user | One, for good; a session lives on the runner that created it and moves by Save then Load ZIP |
-| Personal runners | Created by the user from "My runner"; a new or loaded session goes there when it is online, else to the pool |
+| Personal runners | Created by the user from "My runner"; a new or loaded session goes there when it is online, else to the pool; the runner of an empty session can be chosen (user or administrator); the choice is not persisted |
 | Administrator console | Read-only; writing only after an explicit takeover (exclusive lock, visible to the student, logged) |
 | Session identifier | Random; the login is in `owner`; link `runtime/users/<login>` |
 | Security | Milestone 8; until then, trusted users only |

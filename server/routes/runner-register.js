@@ -4,7 +4,9 @@
 // token created in /admin/runners for its own identity {runnerId, authToken} (the token is shown
 // once; only its hash is kept, server/runner-store.js). The only unauthenticated route of the
 // API besides login: the token is the credential, checked in constant time
-// (server/runner-registration.js), and attempts are limited per address.
+// (server/runner-registration.js), and attempts are limited per address. The token of a personal
+// runner carries its owner: the runner gets that ownerLogin, its registration goes to users.log (else
+// admin.log), and it is refused if the owner's account is no longer allowed or already has a runner.
 const express = require('express');
 
 // Fixed-window limiter: at most `max` attempts per `windowMs` for one key.
@@ -19,19 +21,25 @@ function createRateLimiter({max = 10, windowMs = 60000, now = Date.now} = {}) {
   };
 }
 
-function createRegisterRouter({tokens, store, audit, allow = createRateLimiter()}) {
+// allowed(login): whether the account may still own a runner.
+function createRegisterRouter({tokens, store, audit, userLog = {record() {}}, allowed = () => true, allow = createRateLimiter()}) {
   const router = express.Router();
   router.post('/', express.json({limit: '4kb'}), (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!allow(req.ip || 'unknown')) return res.status(429).json({error: 'Too many attempts; try again in a minute.'});
-    const by = tokens.redeem(req.body?.token);
-    if (!by) {
+    const redeemed = tokens.redeem(req.body?.token);
+    if (!redeemed) {
       console.warn(`Runner registration refused: invalid or expired token (${req.ip || 'unknown address'}).`);
       return res.status(403).json({error: 'Invalid or expired registration token.'});
     }
+    const {by, ownerLogin} = redeemed;
     try {
-      const {record, authToken} = store.add({name: req.body?.name});
-      audit.record(by, 'register-runner', {runnerId: record.id, name: record.name}, 'ok');
+      if (ownerLogin && !allowed(ownerLogin)) return res.status(403).json({error: 'The account of this token is no longer allowed.'});
+      if (ownerLogin && store.ownedBy(ownerLogin)) return res.status(409).json({error: 'You already have a personal runner: revoke it first, in "My runner".'});
+      const {record, authToken} = store.add({name: req.body?.name, ownerLogin});
+      const target = {runnerId: record.id, name: record.name};
+      if (ownerLogin) userLog.record(ownerLogin, 'register-runner', target, 'ok');
+      else audit.record(by, 'register-runner', target, 'ok');
       res.json({runnerId: record.id, authToken, name: record.name});
     } catch (error) {
       console.error(`Runner registration failed: ${error.message}`);

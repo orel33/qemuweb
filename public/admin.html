@@ -67,7 +67,7 @@
       <p class="admin-runners-hint" id="runners-hint" hidden></p>
       <div class="admin-table-wrap">
         <table class="admin-table">
-          <thead><tr><th>Name</th><th>ID</th><th>State</th><th>Where</th><th>Engines</th><th>Machine</th><th>Systems</th><th>Sessions</th><th>Warnings</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>ID</th><th title="The user of a personal runner: it accepts only their session">Owner</th><th>State</th><th>Where</th><th>Engines</th><th>Machine</th><th>Systems</th><th>Sessions</th><th>Warnings</th><th>Actions</th></tr></thead>
           <tbody id="runners-body"></tbody>
         </table>
       </div>
@@ -150,6 +150,17 @@
       <div class="create-actions"><button value="cancel" type="submit">Cancel</button><button id="admin-confirm-accept" value="accept" type="submit">OK</button></div>
     </form>
   </dialog>
+  <dialog class="qemu-options create-dialog" id="session-runner-dialog" aria-labelledby="session-runner-title">
+    <form id="session-runner-form">
+      <div class="settings-heading"><h2 id="session-runner-title">Runner of the session</h2></div>
+      <div class="create-fields">
+        <label class="create-field">Runner<select id="session-runner-select"></select></label>
+        <p class="create-hint">Only an empty session can be moved. The choice lasts until the server restarts.</p>
+      </div>
+      <p class="admin-error" id="session-runner-error" role="alert" hidden></p>
+      <div class="create-actions"><button id="session-runner-cancel" type="button">Cancel</button><button type="submit">Apply</button></div>
+    </form>
+  </dialog>
   <dialog class="qemu-options create-dialog" id="create-account-dialog" aria-labelledby="create-account-title">
     <form id="create-account">
       <div class="settings-heading"><h2 id="create-account-title">Create account</h2></div>
@@ -174,7 +185,7 @@
       <div class="create-actions"><button id="password-cancel" type="button">Cancel</button><button type="submit">Set password</button></div>
     </form>
   </dialog>
-  <!-- Inline Lucide icons: House, LogOut, Trash2, UserPlus here; Eye, Power, Trash2, KeyRound, UserX, UserCheck, UserMinus in admin.js, TriangleAlert in admin-runners.js. License: /icons/LICENSE-lucide.txt -->
+  <!-- Inline Lucide icons: Server (admin.js), House, LogOut, Trash2, UserPlus here; Eye, Power, Trash2, KeyRound, UserX, UserCheck, UserMinus in admin.js, TriangleAlert in admin-runners.js. License: /icons/LICENSE-lucide.txt -->
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/admin.js"></script>
 </body>

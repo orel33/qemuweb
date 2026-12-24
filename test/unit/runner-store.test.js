@@ -50,18 +50,18 @@ test('verify refuses an unknown runner, a wrong or oversized token and a revoked
   assert.throws(() => store.remove(record.id), /Unknown runner/);
 });
 
-test('runners.json is validated: schema 2, the id "local" or r-xxxxxxxx, tokenHash required except for local', () => {
+test('runners.json is validated: schema 3, the id "local" or r-xxxxxxxx, tokenHash required except for local', () => {
   const hash = 'a'.repeat(64);
   assert.throws(() => parseRunners('{'), /Cannot parse/);
-  assert.throws(() => parseRunners('{"schemaVersion":1,"runners":[]}'), /schemaVersion 2.*delete it by hand/);
-  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[{"id":"x"}]}'), /invalid/);
-  assert.deepEqual(parseRunners('{"schemaVersion":2,"runners":[]}'), []);
-  assert.equal(parseRunners(`{"schemaVersion":2,"runners":[{"id":"local","name":"local"},{"id":"r-00000001","name":"a","tokenHash":"${hash}"}]}`).length, 2);
-  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[{"id":"r-00000001","name":"a"}]}'), /invalid runner r-00000001/, 'a remote record needs its hash');
-  assert.throws(() => parseRunners(`{"schemaVersion":2,"runners":[{"id":"remote","name":"a","tokenHash":"${hash}"}]}`), /invalid runner ID/);
-  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[{"id":"local","name":"a","trusted":true}]}'), /invalid runner entry/, 'no trusted or local field');
-  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[{"id":"local","name":"a","transport":"unix"}]}'), /invalid runner entry/);
-  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[{"id":"local","name":"a"},{"id":"local","name":"b"}]}'), /duplicate/);
+  assert.throws(() => parseRunners('{"schemaVersion":2,"runners":[]}'), /schemaVersion 3.*delete it by hand/);
+  assert.throws(() => parseRunners('{"schemaVersion":3,"runners":[{"id":"x"}]}'), /invalid/);
+  assert.deepEqual(parseRunners('{"schemaVersion":3,"runners":[]}'), []);
+  assert.equal(parseRunners(`{"schemaVersion":3,"runners":[{"id":"local","name":"local"},{"id":"r-00000001","name":"a","tokenHash":"${hash}"}]}`).length, 2);
+  assert.throws(() => parseRunners('{"schemaVersion":3,"runners":[{"id":"r-00000001","name":"a"}]}'), /invalid runner r-00000001/, 'a remote record needs its hash');
+  assert.throws(() => parseRunners(`{"schemaVersion":3,"runners":[{"id":"remote","name":"a","tokenHash":"${hash}"}]}`), /invalid runner ID/);
+  assert.throws(() => parseRunners('{"schemaVersion":3,"runners":[{"id":"local","name":"a","trusted":true}]}'), /invalid runner entry/, 'no trusted or local field');
+  assert.throws(() => parseRunners('{"schemaVersion":3,"runners":[{"id":"local","name":"a","transport":"unix"}]}'), /invalid runner entry/);
+  assert.throws(() => parseRunners('{"schemaVersion":3,"runners":[{"id":"local","name":"a"},{"id":"local","name":"b"}]}'), /duplicate/);
 });
 
 test('the local record is created once, kept across a restart, and never authenticates with a token', t => {
@@ -78,7 +78,7 @@ test('the local record is created once, kept across a restart, and never authent
   const reloaded = createRunnerStore(file);
   assert.equal(reloaded.count(), 1);
   assert.deepEqual(reloaded.ensureLocal(), {...first, paused: true}, 'pause survives a restart');
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).schemaVersion, 2);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).schemaVersion, 3);
   for (const token of ['', 'local', 'x'.repeat(43), hashToken('x')]) assert.equal(reloaded.verify('local', token), null);
   reloaded.change('local', {revoked: true});
   assert.equal(createRunnerStore(file).ensureLocal().revoked, true, 'a revoked record is returned as it is, never silently renewed');
@@ -93,11 +93,11 @@ test('a registration token is single use and expires', () => {
   assert.equal(tokens.pending().length, 1);
   assert.ok(!JSON.stringify(tokens.pending()).includes(first.token), 'the secret is never listed');
   assert.equal(tokens.redeem('wrong'), null);
-  assert.equal(tokens.redeem(first.token), 'boss');
+  assert.deepEqual(tokens.redeem(first.token), {by: 'boss', ownerLogin: null});
   assert.equal(tokens.redeem(first.token), null, 'single use');
   const second = tokens.create({minutes: 60, by: 'boss'});
   time += 59 * 60000;
-  assert.equal(tokens.redeem(second.token), 'boss', 'still valid just before the end');
+  assert.deepEqual(tokens.redeem(second.token), {by: 'boss', ownerLogin: null}, 'still valid just before the end');
   const third = tokens.create({minutes: 15, by: 'boss'});
   time += 15 * 60000;
   assert.equal(tokens.redeem(third.token), null, 'expired');

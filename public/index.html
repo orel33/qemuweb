@@ -10,7 +10,7 @@
 </head>
 <body data-booting>
   <header>
-    <h1><a href="https://github.com/orel33/qemuweb" target="_blank" rel="noopener noreferrer"><img src="/favicon.svg" width="26" height="26" alt="">QemuWeb</a><span class="beta-badge" aria-label="Beta version">BETA</span><span class="engine-picker" id="engine-picker" hidden><label for="session-engine">Engine:</label><select id="session-engine" disabled aria-label="Session engine"><option value="qemu">QEMU - KVM</option><option value="vbox">VirtualBox</option></select></span></h1>
+    <h1><a href="https://github.com/orel33/qemuweb" target="_blank" rel="noopener noreferrer"><img src="/favicon.svg" width="26" height="26" alt="">QemuWeb</a><span class="beta-badge" aria-label="Beta version">BETA</span><span class="engine-picker" id="engine-picker" hidden><label for="session-engine">Engine:</label><select id="session-engine" disabled aria-label="Session engine"><option value="qemu">QEMU - KVM</option><option value="vbox">VirtualBox</option></select></span><span class="engine-picker runner-picker" id="runner-picker" hidden><label for="session-runner">Runner:</label><select id="session-runner" aria-label="Runner of the session"></select><span id="session-runner-text" hidden></span></span></h1>
     <nav class="header-nav" aria-label="Views">
       <a id="nav-admin" class="nav-button act-amber" href="/admin" title="Admin: sessions, accounts, runners" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span>Admin</span></a>
     </nav>
@@ -18,9 +18,10 @@
     <div class="account" id="account" hidden>
       <span class="auth-off-warning" id="auth-off-warning" title="--no-auth: anyone reaching this server uses this session" hidden>Authentication disabled</span>
       <span class="account-name" id="account-name"></span>
+      <button id="show-my-runner" class="icon-button" type="button" title="My runner: use a machine of your own" aria-label="My runner" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></button>
       <button id="logout" class="icon-button" type="button" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></button>
     </div>
-    <!-- Lucide inline icons include LayoutDashboard, Power, Square, AppWindow, Columns2, Rows2, LayoutGrid, SquareTerminal, MonitorCog, FileText, LogIn, LogOut, Trash2, Network and SquareTerminal. License: /icons/LICENSE-lucide.txt -->
+    <!-- Lucide inline icons include Server, LayoutDashboard, Power, Square, AppWindow, Columns2, Rows2, LayoutGrid, SquareTerminal, MonitorCog, FileText, LogIn, LogOut, Trash2, Network and SquareTerminal. License: /icons/LICENSE-lucide.txt -->
   </header>
   <div class="observe-banner" id="observe-banner" role="region" aria-label="Observation" hidden>
     <span class="observe-status" id="observe-status" role="status" aria-live="polite"></span>
@@ -197,6 +198,28 @@
       </div>
     </div>
     <div class="confirm-actions"><button id="cancel-save" type="button">Cancel</button><button id="confirm-save" type="button" data-action="save">Save</button></div>
+  </dialog>
+  <dialog class="qemu-options create-dialog my-runner-dialog" id="my-runner-dialog" aria-labelledby="my-runner-title">
+    <div class="settings-heading"><h2 id="my-runner-title">My runner</h2></div>
+    <div class="create-fields">
+      <div id="my-runner-state" role="status"></div>
+      <ul id="my-runner-warnings" class="my-runner-warnings"></ul>
+      <div id="my-runner-token" hidden>
+        <p>On your other machine, in a QemuWeb directory of the same version, run:</p>
+        <p><code class="my-runner-command" id="my-runner-command"></code></p>
+        <p>then <code>./scripts/runner.sh run</code>, and keep it running.</p>
+        <p class="create-hint" id="my-runner-expiry"></p>
+      </div>
+      <details>
+        <summary>What is a personal runner?</summary>
+        <p>A machine of yours that runs your hosts and switches instead of the server. It accepts only your session. A new or loaded session goes there while it is online; a session that already has hosts stays where it is (save it, Reset, then load it to move it).</p>
+        <p>It needs Linux with QEMU (and KVM), VDE, Node.js 24, tcpdump, the QemuWeb directory and its system images, built there with <code>./scripts/prepare.sh</code>. See "Run your own runner" in the installation guide.</p>
+        <p>While it is away the session shows "runner offline"; it is dropped after a grace period set by the server.</p>
+      </details>
+    </div>
+    <p class="create-hint my-runner-note" id="my-runner-note"></p>
+    <p class="admin-error" id="my-runner-error" role="alert" hidden></p>
+    <div class="create-actions"><button id="my-runner-revoke" class="act-red" type="button" hidden>Revoke</button><button id="my-runner-create" type="button" hidden>Create registration token</button><button id="my-runner-close" type="button">Close</button></div>
   </dialog>
   <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <div class="confirm-heading"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.29 3.86-8.48 14.14a2 2 0 0 0 1.71 3h16.96a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><h2 id="confirm-title">Warning</h2></div>

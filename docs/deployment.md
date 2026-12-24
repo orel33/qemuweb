@@ -222,9 +222,14 @@ network. It dials **out**: there is no inbound port, so it works behind a NAT or
 The frame protocol of the local runner runs unchanged over a WebSocket on the path
 `/runner/connect` of the web server; nginx terminates TLS and passes the upgrade.
 
-> **Remote runners are for trusted machines.** Until milestone 8 (jail, quotas, HMP allowlist) a runner
+> **Remote runners are for trusted machines and trusted users.** Until milestone 8 (jail, quotas, HMP allowlist) a runner
 > runs the machines under the account that starts it with no confinement, and the server relies on
-> its answers. Never use a machine you do not control, and never root. A runner per student is a later idea.
+> its answers (SEC03 will validate them). Never use a machine you do not control, and never root.
+
+Runners are **shared** (registered by an administrator, take any session) or **personal** (registered by a user from
+[My runner](user-guide.md#my-runner), take that user's session only). Personal runners need no setup beyond the remote
+runner locations below, which a front end with its own login must leave open (as for any runner) and the server must be
+reachable at a public address (`--trust-proxy` behind a proxy, so that the command shown uses the public name).
 
 **What a runner machine needs**: QEMU with VDE support (`qemu-system-x86_64 -netdev help` lists `vde`), `vde2`, `qemu-img`, `genisoimage`,
 Node.js, the base images of the systems it runs (copied or built with `scripts/prepare.sh`), and **access to `/dev/kvm` for the account that
@@ -335,13 +340,15 @@ the runner files. `qwctl.sh start|stop|restart|status|logs` without a target act
 
 ### Administration
 
-**Runners** in `/admin` lists the local runner and every registered one: state (online, offline since, paused, revoked),
+**Runners** in `/admin` lists the local runner and every registered one, the personal ones with their **owner**: state (online, offline since, paused, revoked),
 last seen, remote address, engines, CPU and memory, systems, warnings, sessions and limit. It creates registration
 tokens (the command is shown once), **pauses** a runner (drain: no new session, the running ones continue),
 **revokes** it (its sessions are dropped at once), **drops the sessions** of an offline runner without waiting for the grace period (confirmation asked), shows the seconds left before an offline runner's sessions are dropped, and removes an offline revoked one. The same actions apply to every row, the local runner included.
-Every action is in `logs/admin.log`; a token is never logged. A user's session exists from the login, empty and on no
-runner; it is placed when its first node is created or a file is loaded, on the least loaded online runner
-that is not paused and is under its `maxSessions`, and released when it is empty again; when there is none, that
+Every action is in `logs/admin.log`; what a user does with their own runner (token, registration, revocation, choice of a
+runner) is in `logs/users.log`; a token is never logged. Removing an account from `/admin` also removes its personal runner
+(an account removed with `scripts/user.sh` keeps it: revoke it in `/admin`). A user's session exists from the login, empty and on no
+runner; it is placed when its first node is created or a file is loaded, on the user's own runner when it is online, else on the least loaded online shared runner
+that is not paused and is under its `maxSessions` (or on the runner chosen for the session, **Sessions**, **Runner**), and released when it is empty again; when there is none, that
 creation or load gets 503 "No runner is available" and the server log gives the reasons.
 
 ## Server logs

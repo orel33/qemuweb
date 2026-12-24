@@ -173,9 +173,10 @@ Passwords are 1–1024 characters (NFC-normalised before hashing) and never stor
 
 ### 2.3 `runners.json`
 
-`{"schemaVersion": 2, "runners": [...]}`: the runners registered with this
+`{"schemaVersion": 3, "runners": [...], "personalTokenCreations": {...}}`: the runners registered with this
 server, the same record for every runner. The local runner (id `local`) has its record created at its
-first connection. An older file (schema 1) is refused: delete it by hand and register the runners again. Read once at startup, kept in memory, written through at every change
+first connection. Another schema version is refused (no migration): a schema 2 file is valid once its `schemaVersion` is
+edited to 3 by hand (see below). Read once at startup, kept in memory, written through at every change
 (the server is the only writer).
 
 | Keyword (runner entry) | Values / validation | Default | Flag |
@@ -190,7 +191,7 @@ first connection. An older file (schema 1) is refused: delete it by hand and reg
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "runners": [
     {"id": "local", "name": "local", "createdAt": "2026-11-02T09:00:00.000Z"},
     {"id": "r-1a2b3c4d", "name": "salle-12", "tokenHash": "<64 hex>",
@@ -201,6 +202,13 @@ first connection. An older file (schema 1) is refused: delete it by hand and reg
 
 Schema 2 of `runners.json` (RUN03b): `local` id, `tokenHash` optional only for `local` (its secret is the token file `<server runtime>/local-runner.token`, RUN03c: 32 random bytes in base64url, one line, mode 0600, created by the server with `--local-runner`; the server keeps only its sha256 in memory and the file is not a JSON format); no `trusted`, `local` or
 `transport` field. There is no migration: an older file is refused with a message, the user deletes it by hand.
+
+**Format decision (PRN01): `schemaVersion` 3, no migration.** A record may have `ownerLogin` (a login): a personal runner,
+which takes that user's session only; never on `local`. The optional top-level `personalTokenCreations`
+(`{"<login>": {"day": "YYYY-MM-DD", "count": n}}`, UTC day) is the daily counter of the personal registration tokens;
+past days are dropped at the next write. Both are optional, so a schema 2 file becomes valid by changing its number: stop
+the server, keep a copy, then `sed -i 's/"schemaVersion": 2,/"schemaVersion": 3,/' runners.json` (deleting the file instead
+means registering every remote runner again).
 
 #### `bindings.json`
 

@@ -770,21 +770,23 @@ Order is kept since nothing is dropped.
 with its own client (`server/runner-client.js`, one instance per connection,
 never a global): `id`, `state` (`starting`, `online`, `lost`), the
 capabilities from `hello` (engines, images, capacity, warnings), its
-`paused`, `address` and `ownerLogin` (null for a shared runner; reserved for
-a runner owned by one student, unused). The entry `local` is the
+`paused`, `address` and `ownerLogin` (null for a shared runner, else the user
+of a personal runner, which takes that user's session only). The entry `local` is the
 runner of this machine (`--local-runner`), which dials the WebSocket with the token of its file; a remote runner has
 the ID given at registration (`r-xxxxxxxx`) and stays in the registry, state `lost`, while offline.
-Every runner has a record in `runners.json` (schema 2; the record `local` is created by `--local-runner` at start and has no token
+Every runner has a record in `runners.json` (schema 3; the record `local` is created by `--local-runner` at start and has no token
 hash: its secret is the token file). Nobody is trusted by transport: there is no `trusted` or `local` flag, a `hello` is untrusted input and what a runner may do
 is decided by its record (paused, revoked). The server performs **no filesystem action on a runner's directories**: session directory
 removal (at `session.delete`), `users/` aliases and pruning are the runner's (`runner/runtime-tidy.js`).
 
 The session manager binds each session ID to a runner ID. The control plane
 assigns session IDs (the runner never invents one) and chooses the runner in
-one place, `pickRunner(login, sessionsOf)`, called when a session is placed (see below): among the runners
+one place, `pickRunner(login, sessionsOf, {choice})`, called when a session is placed (see below). Another user's personal runner is
+never a candidate; the user's own comes first, or the runner chosen for the session (`Session.runnerChoice`, memory only, set
+while the session is empty) is the only one. Otherwise among the shared runners
 that are online, not paused, have an engine and are under their `maxSessions` (declared in the
-runner file, announced in `hello`), the one with the smallest sessions / `maxSessions` ratio (the plain
-count without a limit); a tie goes to the local runner, then to the earliest registered. With no
+runner file, announced in `hello`), the one with the smallest sessions / `maxSessions` ratio (over a nominal 10 for a
+runner without a limit); a tie goes to the earliest registered. With no
 candidate the creation gets 503 "No runner is available" and the log gives the reasons. A placed session stays on its
 runner until it is empty again. Resource rules that
 span sessions (QEMU/KVM next to VirtualBox, metrics, later capacity) are
@@ -991,8 +993,8 @@ the trust model of the local runner: the control plane must not trust it.
 - A runner provides no identity or authorization: logins, roles, console
   control and audit stay in the control plane, and a runner only ever receives
   commands for its own sessions.
-- Later (6, no code now; the remote runners of 5c are for trusted machines): runner tokens bound to a user (`ownerLogin`),
-  placement restricted to the owner's runners, quotas enforced by the control
+- Personal runners (PRN01) bind a registration token to a user (`ownerLogin`) and restrict placement. Still later (no code
+  now; a personal runner is for a trusted user until SEC03): the validation of everything a runner sends, quotas enforced by the control
   plane as well as by the runner, and archive streams size-limited on both
   sides.
 

@@ -98,6 +98,9 @@ Command: `./scripts/run-tests.sh unit` or `npm test`.
 | `graphic-links.test.js` | Rectilinear links of the Graphic view (GRA05): the routing function `rectilinearRoute` (Z of horizontal and vertical segments, straight when aligned, runs clear of the cards, staggered runs), curved by default in `buildGraph`; and (CTL04) the Link style button as a `view-control`, the style in the view state, the browser preference read and saved by a choice of this page only, applied by `applyView` and restored with the preference. |
 | `runner-catalog-error.test.js` | An unreadable, invalid or missing `config.json` is reported by the runner service (`catalogError`, which makes the startup check fail), a catalog without systems is not an error, and a running runner keeps the last good catalog, logs a repeated error once and does not announce it in `hello`. |
 | `load-save-dialogs.test.js` | The Load Session and Save Session dialogs: the kind of a file by extension and content (and agreement with the server), the source the dialog opens on and the disabled Server examples segment when the server has none, the file card lines, the option rules (a session with nodes always reset first, as Reset session does, Discard working disks only for a ZIP with working disks), the steps of a load and of a save, the refusal text for stale disks, the order read, check, refusal, closing (the session is never closed before the check), one inspection and one pipeline for both sources, the markup of the two dialogs in one frame (heading icon, panes, steps, Cancel and primary button), the toolbar buttons (titles, write-action, shared icons), the fixed size and the removed styles, Escape and Enter, localStorage in try/catch, the observer rules, the confirmations naming the owner for the administrator in control (Load, Stop all, Reset session) and the saved file name `qemuweb-session-<owner>.zip`. |
+| `personal-runners.test.js` | Personal runners (PRN01): the `/api/my-runner` routes and their rights, the registration with an owner, one runner and one pending token per user, the stored daily limit, no token without an address another machine can use, removal with the account, and `ownerLogin` and `personalTokenCreations` in `runners.json` (schema 3). |
+| `runner-choice.test.js` | The runner of a session: own runner first, never another user's, the chosen runner or nothing, the load comparison (RUN04), the simplified list shown to a user, the choice refused while the session has nodes, the routes of the user and of the administrator. |
+| `runner-ui.test.js` | The pure parts of the runner UI (PRN02): the header picker, the "My runner" dialog and the Runner dialog of `/admin`. |
 | `session-log.test.js` | Check log replay, clearing and history limits. |
 | `tcg09-graphic.test.js` | Build the network graph from example topologies and check links, positions and states; the floating consoles are captured in the view state, applied after the mode without focus, hidden but kept open by the Terminals view, closed, moved, resized and raised only by their driver, published throttled and at the end of a move; their panes are their own and the Terminals view is left as it is (GRA02). |
 | `topology.test.js` | Parse and format example topologies; reject invalid references and directives. |
@@ -177,6 +180,51 @@ On `./scripts/demo.sh`, as `admin`, `/admin#runners`. (1) Below the runners tabl
 ### Manual check of the session lifecycle (UXS02)
 
 On `./scripts/demo.sh`: (1) Log in as a new user (`toto`): the page loads with an empty session, no error, no "no session" state; the toolbar ends with one red trash button, **Reset session** (no Remove all, no Delete session; the header has no Delete session either), disabled while the session is empty. In `/admin`, Sessions, as `admin`, toto's row reads **empty** (tooltip: placed on no runner); the observation list shows "toto (empty)". (2) Toto adds a switch: the row becomes idle or active (placed). (3) Stop the runner only (Ctrl+C on the runner of `./scripts/server.sh` + `./scripts/runner.sh`, or before starting one): a new user still logs in to an empty session and the **New host** dialog opens with an empty system list; creating a node or loading a file says *No runner is available*. (4) With a runner: toto builds a few nodes, **Reset session**: the confirmation says the session stays empty; after it the nodes are gone, the session stays (same page, no reload), the engine shown is unchanged, and `/admin` shows the row **empty** again. A second tab of toto follows without reload. (5) Toto removes the last node by hand: the row is **empty** again. (6) **Load Session** with nodes present: the orange warning says the session is reset first, as Reset session does; Load resets, then loads. (7) Admin: Observe toto, **Take control**, **Reset session**: the confirmation names toto ("This removes every node of the session of toto"); toto's own Reset button is greyed meanwhile with "admin controls your session". (8) Admin: observe a login that has not used QemuWeb since the start (`/?observe=nobody`): the notice says it has no session and Take control is disabled. (9) Admin: delete toto's session from `/admin`: toto's page reloads into a new, empty session.
+
+### Manual check of personal runners and the choice of a runner (PRN01, PRN02)
+
+Two machines on a trusted LAN: **A** (the server and its local runner) and **B** (the student's machine, with QEMU, VDE,
+Node.js, the same QemuWeb version with `npm ci`, and the `debian13-cloud` or `alpine` image built by `prepare.sh`).
+`<A>` is the LAN address of A. Do not use `demo.sh` here: it passes `--runner-grace 0`.
+
+```sh
+# A: temporary accounts and runners, then the server and the local runner in two terminals
+D=$(mktemp -d /tmp/qw-prn-XXXXXX); mkdir "$D/server"
+QEMUWEB_PASSWORD=admin-pass ./scripts/user.sh --users "$D/users.json" add admin --role admin
+QEMUWEB_PASSWORD=toto-pass ./scripts/user.sh --users "$D/users.json" add toto
+QEMUWEB_PASSWORD=tutu-pass ./scripts/user.sh --users "$D/users.json" add tutu
+./scripts/server.sh --bind <A> --local-runner --runner-grace 300 --runtime "$D/server" --users "$D/users.json" --runners "$D/runners.json" --logs "$D/logs"
+./scripts/runner.sh --host <A> --token-file "$D/server/local-runner.token"
+```
+
+1. As `toto` at `http://<A>:3002`: no **Runner:** list in the header yet. **My runner** says *You have no runner*.
+   On a server reached as `127.0.0.1` (for example `demo.sh`), the button to create a token is disabled, with the reason.
+2. **Create registration token**: the command is shown once (with `--insecure`), with its end time. Close and reopen the
+   dialog: *A token is waiting*, the command is gone. Run the command on **B**, then `./scripts/runner.sh run`. The dialog
+   shows the runner online with its engines, memory and systems.
+3. Toto's header now shows **Runner:** *Automatic (my runner first)*, **My runner**, **The server**, `local (…)`. Add a
+   switch and a host: they run on **B** (`./scripts/status.sh` on B); the header reads *Running on: my runner*; start the
+   host and open its console.
+4. As `tutu` (another browser): no trace of toto's runner anywhere (header, **My runner**). Add a node: it runs on A.
+5. As `admin`: `/admin`, **Runners**: B with **Owner** toto. **Sessions**: toto's **Runner** button is disabled (nodes);
+   tutu's row, after **Reset session** by tutu, offers *Automatic* and `local` only, never toto's runner.
+6. Stop the runner on **B** (Ctrl+C on `runner.sh run`): toto's page says *Runner offline*, the header *my runner: runner
+   offline*, **My runner** *offline since …* and the seconds left. Start it again within 5 minutes: the session returns
+   with its nodes (the machines stopped with the runner: start them again).
+7. Choosing: toto **Save Session** (ZIP), **Reset session**, **Runner:** *The server*, **Load Session**: it runs on A.
+   With the hosts loaded, the header is a text and its tooltip gives the way to move. Reset, choose **My runner**, load:
+   on B. Reset, choose *Automatic*, stop B's runner, add a switch: it runs on A. With B stopped, *My runner (offline)* is
+   greyed.
+8. Refusals: on **Sessions**, as `admin`, **Runner** on an empty session of toto with the dialog open while toto adds a
+   node, **Apply**: *…save the session (ZIP), Reset it…*. **Pause** `local` in **Runners** after tutu chose it: tutu's next
+   node says that runner cannot take the session (paused).
+9. Limits: as `toto`, **Revoke** (confirmation; the session on B is lost), then create tokens until the daily limit of
+   5 is reached (the message), restart the server: still reached, and the choices of the sessions are back to Automatic.
+10. `$D/logs/users.log` has `create-runner-token`, `register-runner`, `revoke-runner`, `session-runner-chosen`;
+    `admin.log` has `set-session-runner`; neither has a token. Remove toto's account while B is registered (**Accounts**):
+    B's runner disappears from **Runners** and `runner.sh run` on B exits (status 78).
+11. Repeat 2, 3 and the header at phone width. Clean up: stop both, `rm -rf "$D"`, delete
+    `~/.config/qemuweb-runner/runner.json` on B.
 
 ### Manual check of the Admin tabs
 

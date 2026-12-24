@@ -28,6 +28,7 @@ async function setup(t, {trustProxy = false, localRunner = true, statusTimeoutMs
   const dropped = [];
   const manager = {registry, list: () => workspaces, graceLeft: id => graces.get(id) ?? null,
     sessionsOf: id => workspaces.filter(workspace => workspace.session.runnerId === id).length,
+    forgetRunnerChoice() {},
     dropRunnerSessions(id, reason) {
       const mine = workspaces.filter(workspace => workspace.session.runnerId === id);
       for (const workspace of mine) workspaces.splice(workspaces.indexOf(workspace), 1);
@@ -76,7 +77,7 @@ test('summaries: every registered runner, "local" included, with the same fields
   let {body} = await call('GET', '/runners');
   assert.equal(body.connectHint, null);
   assert.deepEqual(body.runners[0], {id: 'local', name: 'local', state: 'online', paused: false, lastSeen: null, address: null, directory: '/tmp/qw/3002', pid: 4242, engines: ['qemu'], kvm: true,
-    cpus: 8, memoryBytes: 16 * 2 ** 30, systems: ['alpine', 'debian'], warnings: ['x: missing'], sessions: 1, maxSessions: null, graceLeft: null});
+    cpus: 8, memoryBytes: 16 * 2 ** 30, systems: ['alpine', 'debian'], warnings: ['x: missing'], sessions: 1, maxSessions: null, graceLeft: null, owner: null});
   assert.deepEqual(Object.keys(body.runners[1]), Object.keys(body.runners[0]), 'the same fields for every row');
   assert.deepEqual([body.runners[1].name, body.runners[1].state, body.runners[1].sessions], ['<b>far</b>', 'offline', 1]);
   const text = JSON.stringify(body);

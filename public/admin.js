@@ -3,7 +3,7 @@
 // the runners (admin-runners.js) and the status of one of them (admin-runner-status.js), the Socket.IO connections and the WebSocket test (admin-connections.js),
 // the last entries of admin.log and users.log, and the options of the server (admin-settings.js). Only the visible tab refreshes. Every change goes
 // through /api/admin/*, which checks the role and writes logs/admin.log.
-import {sessionRunnerLabel, presenceLabel} from './admin-sessions.js';
+import {sessionRunnerLabel, sessionRunnerOptions, presenceLabel} from './admin-sessions.js';
 import {createRunnersPanel} from './admin-runners.js';
 import {createRunnerStatusPanel} from './admin-runner-status.js';
 import {createConnectionsPanel} from './admin-connections.js';
@@ -53,10 +53,11 @@ const ICONS = {
   keyRound: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
   userX: `${USER}<line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>`,
   userCheck: `${USER}<polyline points="16 11 18 13 22 9"/>`,
-  userMinus: `${USER}<line x1="22" x2="16" y1="11" y2="11"/>`
+  userMinus: `${USER}<line x1="22" x2="16" y1="11" y2="11"/>`,
+  server: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/>'
 };
 // One colour per action (CSS .act-*), from the palette of the UI's icon buttons.
-const ICON_COLOURS = {eye: 'act-blue', power: 'act-amber', trash2: 'act-red', keyRound: 'act-blue', userX: 'act-amber', userCheck: 'act-green', userMinus: 'act-red'};
+const ICON_COLOURS = {eye: 'act-blue', power: 'act-amber', trash2: 'act-red', keyRound: 'act-blue', userX: 'act-amber', userCheck: 'act-green', userMinus: 'act-red', server: 'act-blue'};
 const iconSvg = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 
 // A square icon button (or link, for Observe: a middle click opens a new tab) of a table row.
@@ -174,6 +175,11 @@ function renderSessions(sessions) {
     if (session.own) observe.disabled = true;
     else observe.href = `/?observe=${encodeURIComponent(session.login)}`;
     actions.append(observe);
+    // Disabled while the session has nodes: its disks stay on its runner.
+    const runner = iconButton('server', 'Runner', () => openSessionRunner(session.login),
+      session.hosts + session.switches ? 'Runner: the session has nodes; its user saves, resets and loads it to move it' : 'Runner: choose the runner of this empty session');
+    runner.disabled = session.hosts + session.switches > 0 || session.runnerOffline;
+    actions.append(runner);
     actions.append(
       iconButton('power', 'Stop all', () => runAction('sessions-error', () => api(`/sessions/${encodeURIComponent(session.login)}/stop`, {method: 'POST'})),
         'Stop all: stop every VM and switch; the nodes are kept'),
@@ -197,6 +203,20 @@ function renderSessions(sessions) {
     return row;
   }));
   updateSelection();
+}
+
+let runnerLogin = null;
+async function openSessionRunner(login) {
+  showError('sessions-error', null);
+  try {
+    const {value, options} = sessionRunnerOptions(await api(`/sessions/${encodeURIComponent(login)}/runner`));
+    runnerLogin = login;
+    $('session-runner-title').textContent = `Runner of the session of ${login}`;
+    $('session-runner-select').replaceChildren(...options.map(item => Object.assign(new Option(item.text, item.value), {disabled: !!item.disabled})));
+    $('session-runner-select').value = value;
+    showError('session-runner-error', null);
+    $('session-runner-dialog').showModal();
+  } catch (error) { showError('sessions-error', error); }
 }
 
 function updateSelection() {
@@ -395,6 +415,15 @@ function init() {
       $('create-account-dialog').close();
       await refreshAccounts();
     } catch (error) { showError('create-account-error', error); }
+  });
+  $('session-runner-cancel').addEventListener('click', () => $('session-runner-dialog').close());
+  $('session-runner-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await api(`/sessions/${encodeURIComponent(runnerLogin)}/runner`, {method: 'PUT', body: {runner: $('session-runner-select').value || null}});
+      $('session-runner-dialog').close();
+      adminTabs.refreshNow();
+    } catch (error) { showError('session-runner-error', error); }
   });
   $('password-cancel').addEventListener('click', () => $('password-dialog').close());
   $('password-form').addEventListener('submit', async event => {

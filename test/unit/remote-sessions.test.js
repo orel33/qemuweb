@@ -43,15 +43,15 @@ test('placement: online, not paused, with an engine, under maxSessions; least lo
   const sessionsOf = id => counts[id] ?? 0;
   fakeRunner(registry, 'local', {}, {registeredAt: 0});
   fakeRunner(registry, 'r-00000001', {limits: {maxSessions: 2}}, {registeredAt: 1});
-  assert.equal(registry.pickRunner('a', sessionsOf).id, 'r-00000001', '1/2 beats 1 session without limit');
+  assert.equal(registry.pickRunner('a', sessionsOf).id, 'local', 'without a limit, 1 session counts as 1 of 10: less loaded than 1/2');
   fakeRunner(registry, 'r-00000002', {}, {registeredAt: 2});
   assert.equal(registry.pickRunner('a', sessionsOf).id, 'r-00000002', 'no session at all');
   registry.get('r-00000002').paused = true;
-  assert.equal(registry.pickRunner('a', sessionsOf).id, 'r-00000001', 'paused runner skipped');
+  assert.equal(registry.pickRunner('a', sessionsOf).id, 'local', 'paused runner skipped');
   fakeRunner(registry, 'r-00000003', {engines: []}, {registeredAt: 3});
   fakeRunner(registry, 'r-00000004', {limits: {maxSessions: 1}}, {registeredAt: 4});
   counts['r-00000004'] = 1;
-  assert.equal(registry.pickRunner('a', sessionsOf).id, 'r-00000001', 'no engine and full runners skipped');
+  assert.equal(registry.pickRunner('a', sessionsOf).id, 'local', 'no engine and full runners skipped');
   fakeRunner(registry, 'r-00000005', {}, {registeredAt: 5});
   counts.local = 0; counts['r-00000001'] = 1; counts['r-00000005'] = 0;
   assert.equal(registry.pickRunner('a', sessionsOf).id, 'local', 'tie: the earliest registered (here the record of "local")');

@@ -95,7 +95,7 @@ test('Host Settings says which engine its values are for, and that the other eng
 });
 
 test('the header has the labelled select after the beta badge, in the h1 line; /admin has none', () => {
-  assert.match(html, /aria-label="Beta version">BETA<\/span><span class="engine-picker" id="engine-picker" hidden><label for="session-engine">Engine:<\/label><select id="session-engine" disabled aria-label="Session engine"><option value="qemu">QEMU - KVM<\/option><option value="vbox">VirtualBox<\/option><\/select><\/span><\/h1>/);
+  assert.match(html, /aria-label="Beta version">BETA<\/span><span class="engine-picker" id="engine-picker" hidden><label for="session-engine">Engine:<\/label><select id="session-engine" disabled aria-label="Session engine"><option value="qemu">QEMU - KVM<\/option><option value="vbox">VirtualBox<\/option><\/select><\/span><span class="engine-picker runner-picker" id="runner-picker" hidden>.*?<\/span><\/h1>/);
   assert.ok(!html.includes('engine-badge'), 'the badge is replaced');
   for (const file of fs.readdirSync(publicDir).filter(name => name.endsWith('.html') && name !== 'index.html')) {
     assert.ok(!fs.readFileSync(path.join(publicDir, file), 'utf8').includes('session-engine'), file);
