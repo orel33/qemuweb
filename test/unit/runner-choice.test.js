@@ -16,8 +16,9 @@ const quiet = t => { t.mock.method(console, 'warn', () => {}); t.mock.method(con
 // A fake runner saying hello; `nodes` are the node IDs it reports for every session.
 function fakeRunner(registry, id, {ownerLogin = null, registeredAt = 0, paused = false, maxSessions = null, engines = ['qemu'], name = id} = {}) {
   const runner = {nodes: []};
-  const client = Object.assign(new EventEmitter(), {close() { this.emit('close', null); }, release() {},
-    adopt(handle) { handle.client = this; },
+  // Like every RunnerClient, it has the map of its session handles, which the next client takes them from.
+  const client = Object.assign(new EventEmitter(), {close() { this.emit('close', null); }, release() {}, sessions: new Map(),
+    adopt(handle) { handle.client.sessions.delete(handle.sessionId); handle.client = this; this.sessions.set(handle.sessionId, handle); },
     request: async command => (command === 'nodes.ids' ? runner.nodes : command === 'session.settings' ? {engine: 'qemu'} : command === 'session.delete' ? {deleted: true} : {})});
   runner.client = client;
   runner.entry = registry.add({id, client, name, ownerLogin, registeredAt, paused, address: '10.1.2.3'});

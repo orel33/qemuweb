@@ -173,7 +173,7 @@ export function initSockets() {
   socket.on('capture-live-data', receiveLiveData);
   socket.on('capture-live-end', receiveLiveEnd);
   socket.on('disconnect', liveConnectionLost);
-  socket.on('connect', () => { refreshRunnerPicker(); syncSessionsFromServer(); loadGraphicLayout(); publishView({force: true}); loadAllCaptures(); });
+  socket.on('connect', () => { syncSessionsFromServer(); loadGraphicLayout(); publishView({force: true}); loadAllCaptures(); refreshRunnerPicker(); });
   // The runner of the session is offline (a network cut; the machines keep running) or back.
   socket.on('runner-state', ({online}) => {
     refreshRunnerPicker();
