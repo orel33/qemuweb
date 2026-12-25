@@ -712,7 +712,7 @@ Nodes (args mirror the HTTP bodies and queries): `nodes.list`,
 `host.config` / `host.configure {...}`, `host.guestMedia` /
 `host.setGuestMedia`, `host.buildGuestCdrom`, `host.attachGuestCdrom`.
 
-Catalog and files: `catalog.systems`, `topology.preview {text, engine}`,
+Catalog and files: `catalog.systems` (each system says whether its base image is `installed` for the engine), `topology.preview {text, engine}`,
 `topology.load {text, engine, autostart}`, `topology.export`,
 `archive.estimate {includeDisks}` (answer: `workingDisks {qemu, vbox}`), `archive.check {baseImages}` (`{system: {raw?, vdi?}}`),
 `archive.export {includeDisks}` (result `{stream, size}`, then the ZIP on that
@@ -783,12 +783,12 @@ The session manager binds each session ID to a runner ID. The control plane
 assigns session IDs (the runner never invents one) and chooses the runner in
 one place, `pickRunner(login, sessionsOf, {choice})`, called when a session is placed (see below). Another user's personal runner is
 never a candidate; the user's own comes first, or the runner chosen for the session (`Session.runnerChoice`, memory only, set
-while the session is empty) is the only one. Otherwise among the shared runners
+while no host is running or busy) is the only one. Otherwise among the shared runners
 that are online, not paused, have an engine and are under their `maxSessions` (declared in the
 runner file, announced in `hello`), the one with the smallest sessions / `maxSessions` ratio (over a nominal 10 for a
 runner without a limit); a tie goes to the earliest registered. With no
 candidate the creation gets 503 "No runner is available" and the log gives the reasons. A placed session stays on its
-runner until it is empty again. Resource rules that
+runner until it is empty again or is moved (below). Resource rules that
 span sessions (QEMU/KVM next to VirtualBox, metrics, later capacity) are
 evaluated by each runner over its own sessions.
 
@@ -824,6 +824,14 @@ No 503 at login: the page loads with an empty session whatever the runners.
   `placed` middleware counts the creation in flight (`beginCreation`, ended before the route's own
   release or when the response is over), a release does nothing while one is in flight, and a
   placement waits for a release that is running.
+- **Move** (`setRunnerChoice`, `move`). A new choice moves a placed session when its runner does not satisfy it: the
+  chosen ID; with `pool` when it is on a personal runner; automatic only from a shared runner to the user's own. Refused
+  (409) while a host runs or is busy, or while the runner is offline (the server holds no configuration). The routes are
+  locked (`archiveBusy`); the new runner must have the engine and, for every host, the base image (`catalog.systems`,
+  `installed`); then, with `discardDisks`: `session.create` there with the **same ID**, `archive.export` without working
+  disks from the old runner piped into `archive.import`. Only then are the binding changed and the handle adopted, the old
+  runner asked `session.delete` (else it does at its next hello: a session it no longer holds) and the switches that were
+  running started. A failure before the binding changes deletes the new copy and leaves the session where it was.
 - **Reset** (`POST /api/session/reset`, `reset`). The owner, or the administrator holding the
   control lock: `session.delete` on the runner (every node stops and is removed), then the session
   is unplaced as above; it stays, empty, with the same ID and the same pages (they refresh on

@@ -85,6 +85,7 @@ function serve({root, settings}) {
     userLog.record(owner, 'session-placed', {sessionId: session.id, runnerId: session.runnerId});
     console.log(`Session ${session.id} of ${owner} placed on runner ${session.runnerId}.`);
   });
+  manager.on('moved', ({session, owner}, from) => console.log(`Session ${session.id} of ${owner} moved from runner ${from} to ${session.runnerId}.`));
   manager.on('reset', ({session, owner}, by) => console.log(`Session ${session.id} of ${owner} reset${by === owner ? '' : ` by ${by}`}.`));
   manager.on('adopted', ({session, owner}) => {
     userLog.record(owner, 'session-adopted', {sessionId: session.id});

@@ -13,13 +13,14 @@ const {createAdminRouter} = require('../../server/routes/admin');
 
 const quiet = t => { t.mock.method(console, 'warn', () => {}); t.mock.method(console, 'log', () => {}); t.mock.method(console, 'error', () => {}); };
 
-// A fake runner saying hello; `nodes` are the node IDs it reports for every session.
+// A fake runner saying hello; `nodes` are the node IDs it reports for every session and `busy` whether a
+// host of it is running or busy.
 function fakeRunner(registry, id, {ownerLogin = null, registeredAt = 0, paused = false, maxSessions = null, engines = ['qemu'], name = id} = {}) {
-  const runner = {nodes: []};
+  const runner = {nodes: [], busy: false};
   // Like every RunnerClient, it has the map of its session handles, which the next client takes them from.
   const client = Object.assign(new EventEmitter(), {close() { this.emit('close', null); }, release() {}, sessions: new Map(),
     adopt(handle) { handle.client.sessions.delete(handle.sessionId); handle.client = this; this.sessions.set(handle.sessionId, handle); },
-    request: async command => (command === 'nodes.ids' ? runner.nodes : command === 'session.settings' ? {engine: 'qemu'} : command === 'session.delete' ? {deleted: true} : {})});
+    request: async command => (command === 'nodes.ids' ? runner.nodes : command === 'session.settings' ? {engine: 'qemu', hostsInUse: runner.busy} : command === 'session.delete' ? {deleted: true} : {})});
   runner.client = client;
   runner.entry = registry.add({id, client, name, ownerLogin, registeredAt, paused, address: '10.1.2.3'});
   client.emit('hello', {engines, warnings: ['secret warning'], runtimeRoot: '/secret/path', limits: {maxSessions}});
@@ -76,20 +77,20 @@ test('a chosen runner is that one or nothing, and only the shared or own ones ca
   }
 });
 
-test('a user is shown a simplified list: usable shared runners and their own, nothing else', async t => {
+test('a user is shown a simplified list: usable shared runners, the local one and their own, nothing else', async t => {
   const {registry, manager} = setup(t);
-  fakeRunner(registry, 'local');
+  fakeRunner(registry, 'local', {paused: true});
   fakeRunner(registry, 'r-000000aa', {paused: true});
   fakeRunner(registry, 'r-000000bb', {ownerLogin: 'tutu'});
   fakeRunner(registry, 'r-000000cc', {ownerLogin: 'toto'}).client.close();
   const view = manager.runnerView(manager.open('toto'));
   assert.deepEqual([view.placed, view.choice, view.runner], [false, null, null]);
-  assert.deepEqual(view.options, [{id: 'local', name: 'local', mine: false, sessions: 0, maxSessions: null, state: 'available'},
+  assert.deepEqual(view.options, [{id: 'local', name: 'local', mine: false, sessions: 0, maxSessions: null, state: 'paused'},
     {id: 'r-000000cc', name: 'r-000000cc', mine: true, sessions: 0, maxSessions: null, state: 'offline'}]);
   assert.ok(!/10\.1\.2\.3|secret|tutu/.test(JSON.stringify(view)));
 });
 
-test('the choice is applied at placement and kept after a reset; a session with nodes keeps its runner', async t => {
+test('the choice is applied at placement and kept after a reset; a running host freezes it', async t => {
   const {registry, manager} = setup(t);
   fakeRunner(registry, 'local', {registeredAt: 1});
   const far = fakeRunner(registry, 'r-000000aa', {registeredAt: 2});
@@ -98,8 +99,14 @@ test('the choice is applied at placement and kept after a reset; a session with 
   await manager.place(workspace);
   assert.equal(workspace.session.runnerId, 'r-000000aa');
   far.nodes = ['h-00000001'];
-  await assert.rejects(manager.setRunnerChoice(workspace, null), error => error.status === 409 && /save the session/.test(error.message));
+  far.busy = true;
+  await assert.rejects(manager.setRunnerChoice(workspace, null), error => error.status === 409 && /Stop all hosts/.test(error.message));
+  assert.equal(workspace.session.runnerChoice, 'r-000000aa');
+  far.busy = false;
+  // Stopped hosts do not freeze it; a shared runner satisfies Automatic, so the session stays.
+  await manager.setRunnerChoice(workspace, null);
   assert.equal(workspace.session.runnerId, 'r-000000aa');
+  await manager.setRunnerChoice(workspace, 'r-000000aa');
   far.nodes = [];
   await manager.reset(workspace);
   assert.equal(workspace.session.runnerChoice, 'r-000000aa', 'a Load resets first: the choice stays');
@@ -176,7 +183,7 @@ test('routes: a user chooses for their own session, never another user\'s runner
   assert.deepEqual(events.map(([user, event]) => [user, event]), [['toto', 'session-runner-chosen'], ['toto', 'session-runner-chosen']]);
 });
 
-test('routes: the administrator assigns any empty session, a personal runner only to its owner; students are refused', async t => {
+test('routes: the administrator assigns any session without a running host, a personal runner only to its owner; students are refused', async t => {
   const {registry, manager} = setup(t);
   const local = fakeRunner(registry, 'local');
   fakeRunner(registry, 'r-000000bb', {ownerLogin: 'tutu'});
@@ -192,8 +199,9 @@ test('routes: the administrator assigns any empty session, a personal runner onl
   assert.deepEqual(ids((await call('GET', '/api/admin/sessions/tutu/runner', {headers: boss})).body), ['local', 'r-000000bb']);
   await manager.place(manager.get('toto'));
   local.nodes = ['h-00000001'];
+  local.busy = true;
   const refused = await put('toto', null);
   assert.equal(refused.status, 409);
-  assert.match(refused.body.error, /Reset/);
+  assert.match(refused.body.error, /Stop all hosts/);
   assert.ok(audit.some(([admin, action, target, result]) => admin === 'boss' && action === 'set-session-runner' && target.login === 'tutu' && result === 'ok'));
 });

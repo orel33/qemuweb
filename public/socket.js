@@ -3,7 +3,7 @@ import {generalSettings, machines, store} from './state.js';
 import {appendLog, finishReplay, fitTerminal, fitTerminals, panes, refreshLogViews, renderConsoleView, renderLogView, selectPaneConsole, syncConsoleScroll, updateConsoleHint, updatePaneViewControls, viewChannel} from './terminal.js';
 import {captureView, renderTabs, showPage, showStatusError, updateControls} from './workspace.js';
 import {updateEngineSelect} from './engine-select.js';
-import {refreshRunnerPicker} from './runner-picker.js';
+import {refreshRunnerPicker, updateRunnerPicker} from './runner-picker.js';
 import {followEngineChange, scheduleSessionSync, syncSessionsFromServer} from './nodes.js';
 import {sessionLost} from './api.js';
 import {liveConnectionLost, receiveLiveData, receiveLiveEnd} from './capture-live.js';
@@ -136,6 +136,7 @@ export function attachPaneSocket(pane) {
     machine.error = /^Start failed:|^QEMU error|^VDE error|^VDE terminal stopped|^Serial console disconnected|^QEMU stopped \((?!0)\)|^VDE stopped \((?!0)\)/.test(event.message || '') ? machine.message : null;
     renderTabs();
     updateEngineSelect();
+    updateRunnerPicker();
     if (machine.id === store.activeId) updateControls();
     updatePaneViewControls();
   });
@@ -211,6 +212,7 @@ export function initSockets() {
     refreshCaptureAccess();
     updatePaneViewControls();
     updateEngineSelect();
+    updateRunnerPicker();
     updateControls();
     renderGraphic();
     requestAnimationFrame(fitTerminals);

@@ -11,6 +11,7 @@ import {consoleWindowPane, floatingWindows, focusConsoleWindow, setFloatingWindo
 import {canWrite, controlChanged, markDisabledControls, observedLogin, observing} from './observe.js';
 import {publishView} from './socket.js';
 import {updateEngineSelect} from './engine-select.js';
+import {updateRunnerPicker} from './runner-picker.js';
 
 let workspaceError = null;
 const resourceMetrics = new Map();
@@ -469,6 +470,7 @@ export function renderTabs() {
 }
 export function updateControls() {
   updateEngineSelect();
+  updateRunnerPicker();
   renderGraphic();
   const machine = activeMachine();
   resetSessionButton.disabled = store.sessionBusy || !machines.size || [...machines.values()].some(item => item.busy);

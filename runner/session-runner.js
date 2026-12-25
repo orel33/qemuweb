@@ -176,6 +176,7 @@ function createSessionRunner({session, commands, root, runtimeRoot, configPath, 
     // System catalog and engine selection
     readConfig: catalog.readConfig,
     imageById: catalog.imageById,
+    imageInstalled: catalog.imageInstalled,
     imagePath: catalog.imagePath,
     requireInstalledImage: catalog.requireInstalledImage,
     systemOffered: id => !ctx.requireImages || catalog.imageInstalled(id),

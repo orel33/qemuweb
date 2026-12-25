@@ -131,8 +131,9 @@ function createAdminRouter({manager, auth, audit, disconnectUser, browsers, conn
       audit.record(req.user.login, action, target, 'ok');
       res.json(result);
     } catch (error) {
-      audit.record(req.user.login, action, target, error);
-      res.status(error.status || status(error)).json({error: error.message});
+      // A question to confirm is not a failed action.
+      if (!error.details?.confirm) audit.record(req.user.login, action, target, error);
+      res.status(error.status || status(error)).json({error: error.message, ...error.details});
     }
   }
 
@@ -219,16 +220,18 @@ function createAdminRouter({manager, auth, audit, disconnectUser, browsers, conn
   });
 
   // The runner of a session: what may be chosen for it (SessionManager.runnerView, the owner's rights: the
-  // shared runners and their own one), and the choice an administrator makes for an empty session.
+  // shared runners and their own one), and the choice an administrator makes for it (same rules as the user's,
+  // see SessionManager.setRunnerChoice).
   router.get('/sessions/:login/runner', (req, res) => {
     try { res.json(manager.runnerView(workspaceOf(req.params.login))); }
     catch (error) { res.status(error.status || 500).json({error: error.message}); }
   });
   router.put('/sessions/:login/runner', (req, res) => {
     const {login} = req.params;
-    const choice = readChoice(req.body);
-    if (choice === undefined) return res.status(400).json({error: 'Give the runner: null, "pool" or a runner ID.'});
-    audited(req, res, 'set-session-runner', {login, runner: choice || 'automatic'}, () => manager.setRunnerChoice(workspaceOf(login), choice), () => 409);
+    const request = readChoice(req.body);
+    if (!request) return res.status(400).json({error: 'Give the runner: null, "pool" or a runner ID.'});
+    audited(req, res, 'set-session-runner', {login, runner: request.choice || 'automatic'},
+      () => manager.setRunnerChoice(workspaceOf(login), request.choice, request), () => 409);
   });
 
   router.get('/users', (_req, res) => {

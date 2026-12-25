@@ -32,7 +32,7 @@ const commands = {
         memory: p.memory, cpus: p.cpus, clock: p.clock,
         startupDiskEnabled: p.startupDiskEnabled, serialPorts: profileSerialPorts(p), guestAgent: p.guestAgent,
         vboxNetworkModel: p.networkModel === 'virtio' ? 'virtio' : '82540EM',
-        hasDifferentialDisk: true};
+        hasDifferentialDisk: true, installed: runner.imageInstalled(id)};
     });
   }
 };

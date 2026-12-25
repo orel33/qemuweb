@@ -4,6 +4,7 @@
 import {store} from './state.js';
 import {requestJson} from './api.js';
 import {updateEngineSelect} from './engine-select.js';
+import {updateRunnerPicker} from './runner-picker.js';
 
 export async function refreshSystems() {
   const items = await requestJson('/api/systems', {cache: 'no-store'}, 'System list unavailable');
@@ -14,4 +15,5 @@ export async function refreshSystems() {
   if (items.some(image => image.id === previous)) select.value = previous;
   document.getElementById('new-host').disabled = !items.length;
   updateEngineSelect();
+  updateRunnerPicker();
 }

@@ -125,7 +125,7 @@ Every change and reload is written to `admin.log`.
 **Sessions** lists every session, the admin's own marked: user, session ID (8 hex characters, as in the runtime
 directory `sessions/<id>/`, `status.sh` and the logs), state (**active**: at least one running node, or
 **idle**), runner (the runner the session is placed on: its name and ID, for example `salle-12 (r-1a2b3c4d)`,
-**local** for the local runner, **not placed** for a session without any node, which no runner holds, with the runner chosen for it if any; the **Runner** button of an empty session chooses it, see [Choosing a runner](#choosing-a-runner)), creation date, nodes, running VMs, reserved RAM, CPU and last
+**local** for the local runner, **not placed** for a session without any node, which no runner holds, with the runner chosen for it if any; the **Runner** button of a session without a running host chooses it, see [Choosing a runner](#choosing-a-runner)), creation date, nodes, running VMs, reserved RAM, CPU and last
 activity (the owner's requests and console input; an admin observing does not
 count). Next to each user, a green dot shows **online** when a session page of that
 user is connected (**online ×n** for several tabs; the tooltip gives the count),
@@ -296,19 +296,33 @@ no login prompt on ttyS0 (OpenWrt) gets no such line.
 ### Choosing a runner
 
 When there is something to choose (you have [a runner of your own](#my-runner), or the server has several shared runners),
-the header shows **Runner:** next to **Engine:**.
+the header shows **Runner:** next to **Engine:**, a list:
 
-- **While the session is empty** it is a list: **Automatic** (your own runner when it is online, else the least loaded
-  runner of the server), **My runner**, **The server** (the shared runners only, never yours), and each shared runner that
-  can take a session now, with its load. A runner you choose is used or nothing: if it is offline, paused or full when the
-  session needs it, the creation or the load says so; choose another one or **Automatic**.
-- **Once the session has a host or a switch** it says where it runs (*Running on: my runner* or *the server*), and *runner
-  offline* when that runner is away. A session does not move, because the working disks of its hosts are on its runner. To
-  move it: **Save Session** (ZIP, with the working disks if you need them), **Reset session**, choose the runner, then
-  **Load Session**.
+- **Automatic**: your own runner when it can take the session, else the least loaded runner of the server;
+- **My runner** (when you have one);
+- **Server local**: the runner of the server machine itself (when there is one);
+- **Server pool**: the shared runners, the least loaded one, never yours.
+
+A runner that cannot take a session now is greyed with the reason (offline, paused, full). A runner you choose is used or
+nothing: if it cannot take the session when it needs one, the creation or the load says so. Hover the list to see where the
+session runs.
+
+As with **Engine:**, the list is **frozen** while a host is running or busy (*Stop all hosts to change the runner*);
+stopped hosts and running switches do not freeze it. It is also frozen while your runner is offline, with *runner offline*
+next to it: the configuration of the session is on that runner. If it never comes back, the session is dropped when the
+grace period of the server ends (an administrator can drop it at once), and you start from an empty session.
+
+Choosing a runner for a session that has hosts or switches **moves** it, after a confirmation, when its runner does not
+match the choice (the session is never moved just to balance the loads): hosts, switches, cables, startup scripts,
+settings and positions are kept, running switches are started again, and **the working disks of the hosts and the captures
+are lost**: each host starts again from its base image. To keep the disks, **Save Session** (ZIP with the working disks),
+**Reset session**, choose the runner, then **Load Session**. The new runner must have the engine of the session and the
+base image of every host, else the move is refused and the hosts are named. A move that fails leaves the session where it
+was.
 
 The choice is kept while the server runs (a **Reset** keeps it) and is forgotten when the server restarts: the session is
-then **Automatic** again. An administrator can choose the runner of any empty session (**Admin**, **Sessions**, **Runner**).
+then **Automatic** again. An administrator can choose any usable runner for a session, under the same rules (**Admin**,
+**Sessions**, **Runner**).
 
 ### My runner
 
@@ -322,7 +336,8 @@ session, and you can have one. The **My runner** button next to your name shows 
    `./scripts/runner.sh run`, and keep it running.
 
 The dialog then shows the state of the runner (online, offline since), its engines, CPU, memory and systems. A new or
-loaded session goes there while it is online; a session that already exists stays where it is. If the runner goes away,
+loaded session goes there while it is online; a session that already exists stays where it is until you
+[choose another runner](#choosing-a-runner). If the runner goes away,
 the session shows **runner offline** and comes back when it reconnects, within the grace period of the server
 (`--runner-grace`, 300 seconds by default); after that the session is dropped. **Revoke** disconnects and forgets the
 runner: the session on it, if any, is lost, so save it first. The button is disabled, with the reason,

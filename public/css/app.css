@@ -29,7 +29,7 @@ h1 a:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
 .engine-picker select { font: var(--header-font); color: var(--header-text); }
 .engine-picker select:disabled { opacity: .75; cursor: not-allowed; }
 .runner-picker select { max-width: 240px; }
-.runner-picker select[hidden], #session-runner-text[hidden] { display: none; }
+#session-runner-text[hidden] { display: none; }
 #session-runner-text { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #session-runner-text[data-offline="true"] { color: #ff9a9f; }
 .my-runner-dialog p { margin: 0 0 8px; }

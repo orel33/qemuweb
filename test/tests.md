@@ -99,8 +99,9 @@ Command: `./scripts/run-tests.sh unit` or `npm test`.
 | `runner-catalog-error.test.js` | An unreadable, invalid or missing `config.json` is reported by the runner service (`catalogError`, which makes the startup check fail), a catalog without systems is not an error, and a running runner keeps the last good catalog, logs a repeated error once and does not announce it in `hello`. |
 | `load-save-dialogs.test.js` | The Load Session and Save Session dialogs: the kind of a file by extension and content (and agreement with the server), the source the dialog opens on and the disabled Server examples segment when the server has none, the file card lines, the option rules (a session with nodes always reset first, as Reset session does, Discard working disks only for a ZIP with working disks), the steps of a load and of a save, the refusal text for stale disks, the order read, check, refusal, closing (the session is never closed before the check), one inspection and one pipeline for both sources, the markup of the two dialogs in one frame (heading icon, panes, steps, Cancel and primary button), the toolbar buttons (titles, write-action, shared icons), the fixed size and the removed styles, Escape and Enter, localStorage in try/catch, the observer rules, the confirmations naming the owner for the administrator in control (Load, Stop all, Reset session) and the saved file name `qemuweb-session-<owner>.zip`. |
 | `personal-runners.test.js` | Personal runners (PRN01): the `/api/my-runner` routes and their rights, the registration with an owner, one runner and one pending token per user, the stored daily limit, no token without an address another machine can use, removal with the account, and `ownerLogin` and `personalTokenCreations` in `runners.json` (schema 3). |
-| `runner-choice.test.js` | The runner of a session: own runner first, never another user's, the chosen runner or nothing, the load comparison (RUN04), the simplified list shown to a user, the choice refused while the session has nodes, the routes of the user and of the administrator. |
-| `runner-ui.test.js` | The pure parts of the runner UI (PRN02): the header picker, the "My runner" dialog and the Runner dialog of `/admin`. |
+| `runner-choice.test.js` | The runner of a session: own runner first, never another user's, the chosen runner or nothing, the load comparison (RUN04), the simplified list shown to a user, the choice refused while a host runs, the routes of the user and of the administrator. |
+| `runner-move.test.js` | Moving a session with nodes to another runner (two real runner services, no emulator): configuration and session ID kept, working disks recreated and the old copy deleted (at the next hello if it could not), confirmation first, missing engine or image refused with the hosts, a failure leaves the session where it was, a running host freezes the choice, running switches started again, offline runner refused, no move for load balancing, the confirmation through the user and admin routes. |
+| `runner-ui.test.js` | The pure parts of the runner UI (PRN02): the header picker (menu items, freeze, confirmation text), the "My runner" dialog and the Runner dialog of `/admin`. |
 | `session-log.test.js` | Check log replay, clearing and history limits. |
 | `tcg09-graphic.test.js` | Build the network graph from example topologies and check links, positions and states; the floating consoles are captured in the view state, applied after the mode without focus, hidden but kept open by the Terminals view, closed, moved, resized and raised only by their driver, published throttled and at the end of a move; their panes are their own and the Terminals view is left as it is (GRA02). |
 | `topology.test.js` | Parse and format example topologies; reject invalid references and directives. |
@@ -202,22 +203,28 @@ QEMUWEB_PASSWORD=tutu-pass ./scripts/user.sh --users "$D/users.json" add tutu
 2. **Create registration token**: the command is shown once (with `--insecure`), with its end time. Close and reopen the
    dialog: *A token is waiting*, the command is gone. Run the command on **B**, then `./scripts/runner.sh run`. The dialog
    shows the runner online with its engines, memory and systems.
-3. Toto's header now shows **Runner:** *Automatic (my runner first)*, **My runner**, **The server**, `local (…)`. Add a
-   switch and a host: they run on **B** (`./scripts/status.sh` on B); the header reads *Running on: my runner*; start the
-   host and open its console.
+3. Toto's header now shows **Runner:** *Automatic*, **My runner**, **Server local**, **Server pool**. Add a switch and a
+   host: they run on **B** (`./scripts/status.sh` on B) and the tooltip reads *Running on: my runner*. Start the host and
+   open its console: the list is greyed, with the tooltip *Stop all hosts to change the runner*. Stop the host (the switch
+   may stay up): the list is usable again.
 4. As `tutu` (another browser): no trace of toto's runner anywhere (header, **My runner**). Add a node: it runs on A.
-5. As `admin`: `/admin`, **Runners**: B with **Owner** toto. **Sessions**: toto's **Runner** button is disabled (nodes);
-   tutu's row, after **Reset session** by tutu, offers *Automatic* and `local` only, never toto's runner.
+5. As `admin`: `/admin`, **Runners**: B with **Owner** toto. **Sessions**: toto's **Runner** button is disabled while a host
+   runs; tutu's offers *Automatic* and `local` only, never toto's runner.
 6. Stop the runner on **B** (Ctrl+C on `runner.sh run`): toto's page says *Runner offline*, the header *my runner: runner
    offline*, **My runner** *offline since …* and the seconds left. Start it again within 5 minutes: the session returns
    with its nodes (the machines stopped with the runner: start them again).
-7. Choosing: toto **Save Session** (ZIP), **Reset session**, **Runner:** *The server*, **Load Session**: it runs on A.
-   With the hosts loaded, the header is a text and its tooltip gives the way to move. Reset, choose **My runner**, load:
-   on B. Reset, choose *Automatic*, stop B's runner, add a switch: it runs on A. With B stopped, *My runner (offline)* is
-   greyed.
-8. Refusals: on **Sessions**, as `admin`, **Runner** on an empty session of toto with the dialog open while toto adds a
-   node, **Apply**: *…save the session (ZIP), Reset it…*. **Pause** `local` in **Runners** after tutu chose it: tutu's next
-   node says that runner cannot take the session (paused).
+7. Moving: toto has a switch (running) and a host on B with a startup script, a changed setting, a file created inside the
+   guest, and a position in the Graphic view; stop the host. **Runner:** **Server local**: the dialog says the working
+   disks are lost. **Cancel**: nothing changes, the list shows the previous choice. Choose it again and confirm: the same
+   nodes, cables, script, settings and positions are there, the switch runs again, `./scripts/status.sh` shows the session
+   on A and none on B. Start the host: the file created before is gone. Back to **My runner** (confirmation): on B, gone
+   from A. **Server pool** from B moves to A; from A, **Server pool** or **Server local** moves nothing and asks nothing.
+   **Automatic** from A moves to B. With the B runner stopped, *My runner (offline)* is greyed.
+8. Refusals: hide an image on B (`mv images/alpine.raw images/alpine.raw.off`; restart its runner), toto's session with an
+   `alpine` host on A, **My runner**: refused, naming the host and the image, nothing changes; put the image back. Stop the
+   B runner while the session is on it: the list is greyed (*…offline: it cannot be changed until it comes back*). As
+   `admin`, **Sessions**, **Runner** on a session with stopped hosts: same confirmation, the user's page follows without
+   reload. **Pause** `local` in **Runners**: **Server local (paused)** is greyed for tutu and toto.
 9. Limits: as `toto`, **Revoke** (confirmation; the session on B is lost), then create tokens until the daily limit of
    5 is reached (the message), restart the server: still reached, and the choices of the sessions are back to Automatic.
 10. `$D/logs/users.log` has `create-runner-token`, `register-runner`, `revoke-runner`, `session-runner-chosen`;
