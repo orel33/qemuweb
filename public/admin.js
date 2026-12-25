@@ -3,7 +3,7 @@
 // the runners (admin-runners.js) and the status of one of them (admin-runner-status.js), the Socket.IO connections and the WebSocket test (admin-connections.js),
 // the last entries of admin.log and users.log, and the options of the server (admin-settings.js). Only the visible tab refreshes. Every change goes
 // through /api/admin/*, which checks the role and writes logs/admin.log.
-import {sessionRunnerLabel, sessionRunnerOptions, presenceLabel} from './admin-sessions.js';
+import {sessionRunnerLabel, sessionRunnerOptions, sessionMoveText, presenceLabel} from './admin-sessions.js';
 import {createRunnersPanel} from './admin-runners.js';
 import {createRunnerStatusPanel} from './admin-runner-status.js';
 import {createConnectionsPanel} from './admin-connections.js';
@@ -27,7 +27,7 @@ async function api(path, options = {}) {
   const response = await fetch(`/api/admin${path}`, init);
   if (response.status === 401) { handleUnauthorized(); throw new Error('Authentication required.'); }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(body.error || `HTTP ${response.status}`), {body});
   return body;
 }
 
@@ -175,10 +175,10 @@ function renderSessions(sessions) {
     if (session.own) observe.disabled = true;
     else observe.href = `/?observe=${encodeURIComponent(session.login)}`;
     actions.append(observe);
-    // Disabled while the session has nodes: its disks stay on its runner.
+    // Disabled while a host runs, like the user's own list, and while the runner is offline.
     const runner = iconButton('server', 'Runner', () => openSessionRunner(session.login),
-      session.hosts + session.switches ? 'Runner: the session has nodes; its user saves, resets and loads it to move it' : 'Runner: choose the runner of this empty session');
-    runner.disabled = session.hosts + session.switches > 0 || session.runnerOffline;
+      session.runnerOffline ? 'Runner: the runner of the session is offline' : session.runningHosts ? 'Runner: stop all hosts to change the runner' : 'Runner: choose the runner of this session');
+    runner.disabled = session.runningHosts > 0 || session.runnerOffline;
     actions.append(runner);
     actions.append(
       iconButton('power', 'Stop all', () => runAction('sessions-error', () => api(`/sessions/${encodeURIComponent(session.login)}/stop`, {method: 'POST'})),
@@ -420,8 +420,18 @@ function init() {
   $('session-runner-form').addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      await api(`/sessions/${encodeURIComponent(runnerLogin)}/runner`, {method: 'PUT', body: {runner: $('session-runner-select').value || null}});
+      const login = runnerLogin;
+      const put = body => api(`/sessions/${encodeURIComponent(login)}/runner`, {method: 'PUT', body});
+      const runner = $('session-runner-select').value || null;
+      let answer;
+      try { answer = await put({runner}); }
+      catch (error) {
+        if (!error.body?.confirm) throw error;
+        if (!await confirmDialog('Change runner', sessionMoveText(login, error.body.confirm), [], 'Change runner')) return;
+        answer = await put({runner, discardDisks: true});
+      }
       $('session-runner-dialog').close();
+      showError('sessions-error', answer.warnings?.length ? new Error(`These switches could not be started again: ${answer.warnings.join('; ')}`) : null);
       adminTabs.refreshNow();
     } catch (error) { showError('session-runner-error', error); }
   });

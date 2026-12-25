@@ -155,7 +155,7 @@
       <div class="settings-heading"><h2 id="session-runner-title">Runner of the session</h2></div>
       <div class="create-fields">
         <label class="create-field">Runner<select id="session-runner-select"></select></label>
-        <p class="create-hint">Only an empty session can be moved. The choice lasts until the server restarts.</p>
+        <p class="create-hint">A session with a running host cannot be moved; moving a session with hosts loses their working disks. The choice lasts until the server restarts.</p>
       </div>
       <p class="admin-error" id="session-runner-error" role="alert" hidden></p>
       <div class="create-actions"><button id="session-runner-cancel" type="button">Cancel</button><button type="submit">Apply</button></div>

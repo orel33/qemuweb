@@ -36,3 +36,9 @@ export function sessionRunnerOptions({choice, options}) {
   if (!items.some(item => item.value === value)) items.push({value, text: `${value} (unavailable)`, disabled: true});
   return {value, options: items};
 }
+
+// The confirmation of a move of the session of `login`, from the `confirm` of the server's answer.
+export function sessionMoveText(login, {runner}) {
+  return `Move the session of ${login} to the runner ${runner}? Hosts, switches, cables, startup scripts, settings and positions are kept. `
+    + 'The working disks of the hosts and the captures are lost: every host starts again from its base image.';
+}

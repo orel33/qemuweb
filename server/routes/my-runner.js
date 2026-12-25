@@ -42,7 +42,9 @@ function createMyRunnerRouter({personal, userLog = {record() {}}, trustProxy = f
 // The runner of the caller's session, or of the observed one (read only; an administrator changes it in
 // /admin). Served before the session routes, so that it answers while that runner is offline.
 //   GET /api/session-runner                 see SessionManager.runnerView
-//   PUT /api/session-runner {runner}        null (automatic), "pool" or a runner ID; 409 while the session has nodes
+//   PUT /api/session-runner {runner, discardDisks?}   runner: null (automatic), "pool" or a runner ID. 409 while a
+//       host is running or busy; 409 with `hosts` when they cannot run on the new runner; 409 with `confirm`
+//       when the session would move and discardDisks is not true (see SessionManager.setRunnerChoice)
 function createSessionRunnerRouter({manager, userLog = {record() {}}}) {
   const router = express.Router();
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -54,18 +56,19 @@ function createSessionRunnerRouter({manager, userLog = {record() {}}}) {
   router.put('/', async (req, res) => {
     if (req.observed) return res.status(403).json({error: 'Change the runner of another user\'s session in Admin, Sessions.'});
     const {login} = req.user;
-    const choice = readChoice(req.body);
-    if (choice === undefined) return res.status(400).json({error: 'Give the runner: null, "pool" or a runner ID.'});
-    const target = {runner: choice || 'automatic'};
+    const request = readChoice(req.body);
+    if (!request) return res.status(400).json({error: 'Give the runner: null, "pool" or a runner ID.'});
+    const target = {runner: request.choice || 'automatic'};
     try {
       const workspace = workspaceOf(req);
-      await manager.setRunnerChoice(workspace, choice);
+      const {moved = false, warnings = []} = await manager.setRunnerChoice(workspace, request.choice, request);
       workspace.session.touch();
-      userLog.record(login, 'session-runner-chosen', target, 'ok');
-      res.json(manager.runnerView(workspace));
+      userLog.record(login, 'session-runner-chosen', {...target, ...(moved ? {moved} : {})}, 'ok');
+      res.json({...manager.runnerView(workspace), warnings});
     } catch (error) {
-      userLog.record(login, 'session-runner-chosen', target, error);
-      res.status(error.status || 409).json({error: error.message});
+      // A question to confirm is not a failed action.
+      if (!error.details?.confirm) userLog.record(login, 'session-runner-chosen', target, error);
+      res.status(error.status || 409).json({error: error.message, ...error.details});
     }
   });
   return router;

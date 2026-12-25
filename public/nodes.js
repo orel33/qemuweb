@@ -12,6 +12,7 @@ import {observedLogin, refollow} from './observe.js';
 import {resetSessionText, sessionPhrase} from './file-kinds.js';
 import {parseStartErrors, showStartFailure} from './start-failure.js';
 import {engineName, bindEngineSelect, unavailableHostsWarning, updateEngineSelect} from './engine-select.js';
+import {updateRunnerPicker} from './runner-picker.js';
 import {refreshSystems} from './systems.js';
 
 const confirmDialog = document.getElementById('confirm-dialog');
@@ -312,6 +313,7 @@ export async function followEngineChange(engine = generalSettings.engine) {
   renderTabs();
   updateControls();
   updateEngineSelect();
+  updateRunnerPicker();
   return unavailableHostsWarning(settings.unavailableHosts);
 }
 
@@ -350,6 +352,7 @@ export function initNodes() {
     for (const session of existing) mergeSession(session);
     showPage();
     updateEngineSelect();
+    updateRunnerPicker();
     restoreSavedView();
     refollow();
     const warning = unavailableHostsWarning(sessionSettings.unavailableHosts);

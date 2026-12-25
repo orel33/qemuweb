@@ -69,14 +69,15 @@ Two features for the labs, decided as the top of the list. They are independent 
 - [x] **PRN01** (L, **priority**) **A student registers their own runner, and the runner of a session can be chosen.**
   Any signed-in user creates a registration token (15 minutes, single use, one pending, 5 a day, counted in `runners.json`,
   schema 3) and enrolls one machine of theirs, which accepts only their session (`/api/my-runner`). Placement: the own
-  runner first for a new or loaded session, else the shared pool; a user may instead choose the pool, a usable shared
-  runner or their own one for an **empty** session, and an administrator may assign any empty session (never another
-  user's personal runner). The choice is kept in memory and forgotten at a server restart; a session with nodes does not
-  move (Save the ZIP, Reset, choose, Load). Until **SEC03** personal runners are for trusted students.
-  Follow-up: a one-click "Move session" doing that sequence.
+  runner first for a new or loaded session, else the shared pool; the header list offers *Automatic*, *My runner*, *Server
+  local* and *Server pool*, and an administrator may choose any usable runner of a session (never another user's personal
+  runner). Like the engine, the runner can be changed while no host is running or busy. A session with nodes moves after a
+  confirmation: configuration and session ID kept, working disks and captures lost, the new runner must have every image,
+  a failure leaves it where it was; not possible while its runner is offline (the configuration is there). The choice is
+  kept in memory and forgotten at a server restart. Until **SEC03** personal runners are for trusted students.
 - [x] **PRN02** (M, **priority**) **The "My runner" page and the offline message.** The **My runner** button next to the
   account name (token shown once with its expiry and the command, state of the runner, revoke, help), the **Runner:** list
-  or *Running on: …* / *runner offline* next to **Engine:** in the header, the **Runner** action and the **Owner** column in
+  (frozen like **Engine:**, with *runner offline*) next to it in the header, the **Runner** action and the **Owner** column in
   `/admin`. Disabled with a reason when the user reaches the server through a loopback address. Still to check by hand with
   a second machine ([test/tests.md](../test/tests.md)).
 - [x] **VBX01** (M, **PRIORITY: repair**) The **VirtualBox engine no longer starts a host** (reported by the user on 20 November 2026). Nothing in the engine
