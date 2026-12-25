@@ -1,10 +1,10 @@
 # QemuWeb : feuille de route pour décideurs
 
-De la version 0.9.14 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [roadmap.md](roadmap.md), en français à la demande du responsable du projet ; le détail technique de chaque tâche est dans ce fichier.
+De la version 0.10.0 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de [roadmap.md](roadmap.md), en français à la demande du responsable du projet ; le détail technique de chaque tâche est dans ce fichier.
 
 ## En bref
 
-- **Aujourd'hui (0.9.14)** : le serveur tourne au CREMI derrière Apache et OpenID, avec un runner local, un runner distant validé et les consoles par WebSocket à travers le relais. Livré depuis la 0.9.0 : la capture de trafic (fichier PCAP et vue `tcpdump`), un seul menu Load et un seul Save avec des exemples du serveur, la page d'administration en onglets, le moteur VirtualBox réparé avec un sélecteur de moteur, et la construction des quatre images derrière le proxy du CREMI. Il reste réservé à des utilisateurs de confiance : pas de quotas, de limitation des commandes ni d'isolation des machines.
+- **Aujourd'hui (0.10.0)** : le serveur tourne au CREMI derrière Apache et OpenID, avec un runner local, un runner distant validé et les consoles par WebSocket à travers le relais. Livré depuis la 0.9.0 : la capture de trafic (fichier PCAP et vue `tcpdump`), un seul menu Load et un seul Save avec des exemples du serveur, la page d'administration en onglets, le moteur VirtualBox réparé avec un sélecteur de moteur, et la construction des quatre images derrière le proxy du CREMI. Il reste réservé à des utilisateurs de confiance : pas de quotas, de limitation des commandes ni d'isolation des machines.
 - **1.0 : ouvrir à une promo entière** (environ 30 sessions simultanées) sans faire confiance aux utilisateurs : sécurité, exploitation sans surprise, test de charge, et la capture de trafic, fonction phare pour les TP de réseau.
 - **1.1 à 1.3 : confort et portée** : services d'un hôte, interface retravaillée, runners sur les postes de TP, davantage de systèmes invités.
 - **2.0 : au-delà des consoles série** : affichage graphique (Windows, bureaux Linux), conteneurs Docker, macOS.
@@ -34,6 +34,7 @@ De la version 0.9.14 (essais au CREMI) à la 2.0, en cinq étapes. Synthèse de 
 | **0.9.12** | **Petites corrections d'administration** : la case d'en-tête de **Admin, Sessions** sélectionne toutes les sessions (BUG11) ; le serveur avertit au démarrage quand aucun compte administrateur n'existe (TOD09) ; la documentation explique l'installation de Node 24 avec nvm et l'ajout d'utilisateurs dans la démo. |
 | **0.9.13** | **`prepare.sh` pour `debian13-legacy`** : le nom de l'ISO netinst de Debian vient de `SHA512SUMS` (téléchargement) ou de `sources/` (construction), plus d'une version intermédiaire écrite en dur (BUG12). |
 | **0.9.14** | **QEMU sans moniteur HMP** : `misc/install-qemu.sh` active HMP et le vérifie ; le runner détecte au démarrage un QEMU qui ne peut lancer aucun hôte et l'indique par une croix rouge (un outil trouvé mais inutilisable) ; l'échantillonnage des ressources survit à l'arrêt d'un hôte (BUG13). |
+| **0.10.0** | **Runners personnels et choix du runner** : un étudiant crée son jeton, enregistre sa propre machine comme runner et sa session y est placée (PRN01, PRN02) ; le menu « Runner » de l'en-tête choisit Automatic, My runner, Server local ou Server pool, et change de runner une session aux machines arrêtées (configuration gardée, disques recréés) ; l'administrateur réaffecte une session. **`runners.json` passe au schéma 3** (une ligne à modifier, voir la note de mise à jour). |
 
 ## Décisions attendues
 
